@@ -1,5 +1,18 @@
 import { HEAV_ADMIN_CONFIG, isBackendConfigured } from "/admin/config.js";
 
+function invoiceDisplayStatus(invoice) {
+  if (invoice.status !== "sent") return invoice.status;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(invoice.due_date || "")) return invoice.status;
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const days = (Date.parse(invoice.due_date) - Date.parse(today)) / 86400000;
+  return days < 0 ? "overdue" : days === 0 ? "due_today" : days <= 7 ? "due_soon" : "sent";
+}
+const invoiceDisplayLabel = (value) => ({due_soon:"Bald fällig",due_today:"Heute fällig",sent:"Offen"})[value];
+
+const invoiceStatusStyles = document.createElement("style");
+invoiceStatusStyles.textContent = "\nbody .status.due_soon, body .project-doc-badge.due_soon {background:#fff2bd!important;color:#785600!important;border-color:#d8b64a!important;}\nbody .status.due_today, body .project-doc-badge.due_today {background:#ffe4cc!important;color:#9a4100!important;border-color:#e6a46d!important;}\nbody .status.overdue {background:#fde1e4!important;color:#a51e32!important;border-color:#e5a1aa!important;}\n";
+document.head.append(invoiceStatusStyles);
+
 const loading = document.querySelector("#loading-screen");
 const portal = document.querySelector("#portal");
 const projectsEl = document.querySelector("#portal-projects");
@@ -72,7 +85,7 @@ function renderProjects(projects) {
   projectsEl.innerHTML = projects.length ? projects.map((project) => `<article class="project-card"><div><span>${esc(status(project.status))}</span><h3>${esc(project.title)}</h3><p>${esc(project.description || "Details und Delivery-Dateien werden hier bereitgestellt.")}</p></div><div class="project-meta"><span>${date(project.start_date)}</span><span>${project.due_date ? `bis ${date(project.due_date)}` : ""}</span></div></article>`).join("") : empty("Aktuell ist noch kein Projekt zugewiesen. Sobald HEAV ein Projekt freigibt, erscheint es hier.");
 }
 function renderInvoices(invoices) {
-  invoicesEl.innerHTML = invoices.length ? invoices.map((invoice) => `<article class="record"><div><strong>${esc(invoice.invoice_number)}</strong><small>Fällig ${date(invoice.due_date)} · ${chf(invoice.total_rappen)}</small><div class="portal-document-actions"><button class="text-button" type="button" data-invoice-preview="${esc(invoice.id)}">Vorschau</button><button class="text-button" type="button" data-invoice-download="${esc(invoice.id)}">PDF herunterladen</button></div></div><span class="status ${esc(invoice.status)}">${esc(status(invoice.status))}</span></article>`).join("") : empty("Für dieses Kundenkonto sind aktuell keine Rechnungen freigegeben.");
+  invoicesEl.innerHTML = invoices.length ? invoices.map((invoice) => `<article class="record"><div><strong>${esc(invoice.invoice_number)}</strong><small>Fällig ${date(invoice.due_date)} · ${chf(invoice.total_rappen)}</small><div class="portal-document-actions"><button class="text-button" type="button" data-invoice-preview="${esc(invoice.id)}">Vorschau</button><button class="text-button" type="button" data-invoice-download="${esc(invoice.id)}">PDF herunterladen</button></div></div><span class="status ${esc(invoiceDisplayStatus(invoice))}">${esc(invoiceDisplayLabel(invoiceDisplayStatus(invoice)) || status(invoiceDisplayStatus(invoice)))}</span></article>`).join("") : empty("Für dieses Kundenkonto sind aktuell keine Rechnungen freigegeben.");
 }
 function renderOffers(offers) {
   offersEl.innerHTML = offers.length ? offers.map((offer) => {
