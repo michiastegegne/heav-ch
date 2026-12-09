@@ -150,6 +150,17 @@ async function setActiveMembership(membershipId) {
 }
 
 async function downloadFile(file) {
+  if (file.storage_bucket === 'vercel-blob') {
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData.session) throw new Error('Bitte melde dich erneut an.');
+    const response = await fetch(`https://os.michiastegegne.com/api/hive/portal-file/${encodeURIComponent(file.id)}`, {
+      headers: { Authorization: `Bearer ${sessionData.session.access_token}` },
+    });
+    if (!response.ok) throw new Error('Datei ist derzeit nicht verfügbar.');
+    const { signedUrl } = await response.json();
+    window.location.assign(signedUrl);
+    return;
+  }
   const { data, error } = await supabase.storage.from(file.storage_bucket).createSignedUrl(file.storage_path, 60, { download: file.original_filename });
   if (error) throw new Error("Datei ist derzeit nicht verfügbar.");
   window.location.assign(data.signedUrl);

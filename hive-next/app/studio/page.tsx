@@ -1562,16 +1562,25 @@ export default function StudioPage() {
         bytes: fileDraft.file.size,
         kind: fileDraft.kind,
       };
-      const prepared = await requestJson<{ bucket:string; storagePath:string; token:string }>('/api/hive/files', {
+      const prepared = await requestJson<{ bucket:string; storagePath:string; token?:string }>('/api/hive/files', {
         method:'POST',
         body:JSON.stringify({ action:'prepare_upload', ...common }),
       });
 
-      const supabase = createPublicSupabaseBrowserClient();
-      const { error: uploadError } = await supabase.storage
-        .from(prepared.bucket)
-        .uploadToSignedUrl(prepared.storagePath, prepared.token, fileDraft.file);
-      if (uploadError) throw uploadError;
+      if (prepared.bucket === 'vercel-blob') {
+        const { upload } = await import('@vercel/blob/client');
+        await upload(prepared.storagePath, fileDraft.file, {
+          access:'private', multipart:true, contentType:common.mimeType,
+          handleUploadUrl:'/api/hive/files/blob-upload',
+          clientPayload:JSON.stringify({ workspaceId:common.workspaceId, customerId:common.customerId }),
+        });
+      } else {
+        const supabase = createPublicSupabaseBrowserClient();
+        const { error: uploadError } = await supabase.storage
+          .from(prepared.bucket)
+          .uploadToSignedUrl(prepared.storagePath, prepared.token!, fileDraft.file);
+        if (uploadError) throw uploadError;
+      }
 
       await requestJson('/api/hive/files', {
         method:'POST',
@@ -2309,7 +2318,7 @@ export default function StudioPage() {
         <label>Titel<input value={fileDraft.title} onChange={(e) => setFileDraft({ ...fileDraft, title:e.target.value })} placeholder="z.B. Final Photos"/></label>
         <label>Typ<select value={fileDraft.kind} onChange={(e) => setFileDraft({ ...fileDraft, kind:e.target.value as typeof fileDraft.kind })}><option value="document">Dokument</option><option value="image">Bild</option><option value="video">Video</option><option value="gallery">Galerie</option><option value="offer">Offerte</option></select></label>
         <label><span className="hive-field-label"><Paperclip size={14} aria-hidden="true"/> Datei</span><input required type="file" onChange={(e) => setFileDraft({ ...fileDraft, file:e.target.files?.[0] || null })}/></label>
-        <p className="hsv-warning">Max. 50 MB pro Datei. Nach dem Upload bleibt sie zuerst unveröffentlicht.</p>
+        <p className="hsv-warning">Videos bis 5 GB. Nach dem Upload bleibt die Datei zuerst unveröffentlicht.</p>
         <button className="hsv-primary" type="submit">Hochladen <Check size={15}/></button>
       </form>
     </Modal>}

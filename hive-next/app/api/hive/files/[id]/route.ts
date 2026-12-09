@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { assertWorkspaceAllowed, jsonError, requireHiveDataAccess } from '@/lib/hive/access';
+import { del, issueSignedToken, presignUrl } from '@vercel/blob';
 
 const idSchema = z.string().uuid();
 const updateSchema = z.object({
@@ -34,13 +35,20 @@ export async function GET(
     const supabase = await requireHiveDataAccess();
     const file = await loadFile(supabase, fileId);
 
-    const { data, error } = await supabase.storage
-      .from(file.storage_bucket)
-      .createSignedUrl(file.storage_path, 300, { download: file.original_filename });
-    if (error || !data) throw error || new Error('Download URL could not be created');
+    let signedUrl: string;
+    if (file.storage_bucket === 'vercel-blob') {
+      const token = await issueSignedToken({ pathname:file.storage_path, operations:['get'], validUntil:Date.now() + 3600_000 });
+      signedUrl = (await presignUrl(token, { operation:'get', pathname:file.storage_path, access:'private', validUntil:Date.now() + 300_000 })).presignedUrl;
+    } else {
+      const { data, error } = await supabase.storage
+        .from(file.storage_bucket)
+        .createSignedUrl(file.storage_path, 300, { download: file.original_filename });
+      if (error || !data) throw error || new Error('Download URL could not be created');
+      signedUrl = data.signedUrl;
+    }
 
     return Response.json(
-      { file, signedUrl: data.signedUrl, expiresInSeconds: 300 },
+      { file, signedUrl, expiresInSeconds: 300 },
       { headers: { 'Cache-Control': 'private, no-store' } },
     );
   } catch (error) {
@@ -95,10 +103,14 @@ export async function DELETE(
     const supabase = await requireHiveDataAccess();
     const file = await loadFile(supabase, fileId);
 
-    const { error: storageError } = await supabase.storage
-      .from(file.storage_bucket)
-      .remove([file.storage_path]);
-    if (storageError) throw storageError;
+    if (file.storage_bucket === 'vercel-blob') {
+      await del(file.storage_path);
+    } else {
+      const { error: storageError } = await supabase.storage
+        .from(file.storage_bucket)
+        .remove([file.storage_path]);
+      if (storageError) throw storageError;
+    }
 
     const { error } = await supabase
       .from('customer_files')
