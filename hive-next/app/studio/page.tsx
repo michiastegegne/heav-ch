@@ -1695,7 +1695,15 @@ export default function StudioPage() {
     if(filePreviewUploadBusy) return;
     setFilePreviewUploadBusy(true);setFilePreviewUploadId(file.id);
     try {
-      const body=new FormData();body.append('image',image);
+      const bitmap=await createImageBitmap(image);
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.min(960,bitmap.width);
+      canvas.height=Math.max(1,Math.round(canvas.width*bitmap.height/bitmap.width));
+      canvas.getContext('2d')?.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      bitmap.close();
+      const optimized=await new Promise<Blob|null>((resolve)=>canvas.toBlob(resolve,'image/webp',0.7));
+      if(!optimized)throw new Error('Bild konnte nicht verarbeitet werden. Bitte JPG oder PNG wählen.');
+      const body=new FormData();body.append('image',optimized,'cover.webp');
       const response=await fetch(`/api/hive/files/${file.id}/preview`,{method:'POST',body});
       if(!response.ok){const result=await response.json();throw new Error(result.error || 'Cover konnte nicht hochgeladen werden.');}
       setSuccess('Vorschaubild gespeichert.');
