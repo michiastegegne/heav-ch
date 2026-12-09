@@ -301,6 +301,12 @@ export default function StudioPage() {
   const [sendPreparing, setSendPreparing] = useState('');
   const [sendConfirmationBusy, setSendConfirmationBusy] = useState(false);
   const [fileOpen, setFileOpen] = useState(false);
+  const [fileEdit, setFileEdit] = useState<PortalFile|null>(null);
+  const [fileEditTitle, setFileEditTitle] = useState('');
+  const [fileEditName, setFileEditName] = useState('');
+  const [publishFile, setPublishFile] = useState<PortalFile|null>(null);
+  const [notifyOnPublish, setNotifyOnPublish] = useState(true);
+  const [fileActionBusy, setFileActionBusy] = useState(false);
   const [fileUploading, setFileUploading] = useState(false);
   const [fileUploadPercent, setFileUploadPercent] = useState(0);
   const [fileUploadStage, setFileUploadStage] = useState('');
@@ -311,7 +317,7 @@ export default function StudioPage() {
     installOpen || mobileMenuOpen || quickCreateOpen || searchOpen || businessOpen || teamOpen ||
     customerOpen || customerWorkspaceOpen || departmentOpen || projectOpen ||
     projectWorkspaceOpen || invoiceOpen || invoiceHistoryOpen || offerOpen || offerHistoryOpen || productOpen || inviteOpen ||
-    fileOpen || Boolean(sendConfirmation);
+    fileOpen || Boolean(sendConfirmation) || Boolean(fileEdit) || Boolean(publishFile);
 
   useEffect(() => {
     const closeFullscreenWorkspace=(event:KeyboardEvent) => {
@@ -1633,22 +1639,42 @@ export default function StudioPage() {
     }
   }
 
-  async function togglePortalFile(file: PortalFile) {
-    if (!activeWorkspaceId) return;
+  async function togglePortalFile(file: PortalFile, notifyCustomer = false) {
+    if (!activeWorkspaceId || fileActionBusy) return;
+    setFileActionBusy(true);
     try {
-      await requestJson(`/api/hive/files/${file.id}`, {
+      const result = await requestJson<{ notification?:{ emailSent:number; recipients:number; failed:number; error?:string } }>(`/api/hive/files/${file.id}`, {
         method:'PATCH',
         body:JSON.stringify({
           workspaceId:activeWorkspaceId,
           published:!file.published_at,
           downloadEnabled:true,
+          notifyCustomer,
         }),
       });
-      setSuccess(file.published_at ? 'Datei aus dem Portal genommen.' : 'Datei im Portal veröffentlicht.');
+      setPublishFile(null);
+      if (file.published_at) setSuccess('Datei aus dem Portal genommen.');
+      else if (!notifyCustomer) setSuccess('Datei veröffentlicht. Keine E-Mail versendet.');
+      else if (result.notification?.error) setNotice(`Datei veröffentlicht, aber E-Mail nicht versendet: ${result.notification.error}`);
+      else if (!result.notification?.recipients) setNotice('Datei veröffentlicht. Für dieses Kundenportal gibt es noch keine aktiven E-Mail-Empfänger.');
+      else setSuccess(`Datei veröffentlicht. Benachrichtigung an ${result.notification.emailSent} Empfänger versendet.`);
       await loadWorkspaceData(activeWorkspaceId);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Datei konnte nicht aktualisiert werden.');
-    }
+    } finally { setFileActionBusy(false); }
+  }
+
+  async function saveFileEdit(event: FormEvent) {
+    event.preventDefault();
+    if (!activeWorkspaceId || !fileEdit || fileActionBusy) return;
+    setFileActionBusy(true);
+    try {
+      await requestJson(`/api/hive/files/${fileEdit.id}`, { method:'PATCH', body:JSON.stringify({ workspaceId:activeWorkspaceId, title:fileEditTitle, filename:fileEditName }) });
+      setFileEdit(null);
+      setSuccess('Dateiname und Titel gespeichert.');
+      await loadWorkspaceData(activeWorkspaceId);
+    } catch(error) { setNotice(error instanceof Error ? error.message : 'Datei konnte nicht umbenannt werden.'); }
+    finally { setFileActionBusy(false); }
   }
 
   async function deletePortalFile(file: PortalFile) {
@@ -2108,7 +2134,8 @@ export default function StudioPage() {
             <span className="hsv-letter"><FileText size={16}/></span>
             <span className="hsv-grow"><strong>{file.title}</strong><small>{file.original_filename} · {file.kind} · {file.published_at ? 'veröffentlicht' : 'Entwurf'}{file.bytes ? ` · ${(file.bytes / 1024 / 1024).toFixed(1)} MB` : ''}</small></span>
             <button onClick={() => void downloadPortalFile(file)}>Download</button>
-            <button onClick={() => void togglePortalFile(file)}>{file.published_at ? 'Unpublish' : 'Publish'}</button>
+            <button onClick={() => { setFileEdit(file); setFileEditTitle(file.title); setFileEditName(file.original_filename); }}>Umbenennen</button>
+            <button disabled={fileActionBusy} onClick={() => { if (file.published_at) void togglePortalFile(file); else { setNotifyOnPublish(true); setPublishFile(file); } }}>{file.published_at ? 'Zurückziehen' : 'Veröffentlichen'}</button>
             <button aria-label="Datei löschen" onClick={() => void deletePortalFile(file)}><Trash2 size={16}/></button>
           </div>) : <p className="hsv-empty">Keine Portal-Dateien.</p>}</div>
           </section>
@@ -2329,6 +2356,22 @@ export default function StudioPage() {
           <small>Der rohe Code wird nicht in der Datenbank gespeichert und nach dem Schliessen nicht erneut angezeigt.</small>
         </div>}
       </form>
+    </Modal>}
+
+    {fileEdit && <Modal title="Datei umbenennen" onClose={() => { if (!fileActionBusy) setFileEdit(null); }}>
+      <form onSubmit={saveFileEdit}>
+        <label>Titel im Kundenportal<input required maxLength={200} value={fileEditTitle} onChange={(e) => setFileEditTitle(e.target.value)}/></label>
+        <label>Dateiname mit Endung<input required maxLength={240} value={fileEditName} onChange={(e) => setFileEditName(e.target.value)}/></label>
+        <p className="hsv-warning">Die Dateiendung bleibt erhalten, damit das Medium weiterhin korrekt geöffnet wird.</p>
+        <button className="hsv-primary" disabled={fileActionBusy} type="submit">{fileActionBusy ? 'Speichern …' : 'Speichern'} <Check size={15}/></button>
+      </form>
+    </Modal>}
+
+    {publishFile && <Modal title="Datei veröffentlichen" onClose={() => { if (!fileActionBusy) setPublishFile(null); }}>
+      <div><strong>{publishFile.title}</strong><p>Diese Datei wird im geschützten Kundenportal sichtbar.</p></div>
+      <label style={{display:'flex',alignItems:'center',gap:12,margin:'18px 0'}}><input type="checkbox" checked={notifyOnPublish} onChange={(e) => setNotifyOnPublish(e.target.checked)}/> Kunden per E-Mail benachrichtigen</label>
+      <p className="hsv-warning">Die Nachricht nennt das Projekt und die neue Datei und verlinkt zum Kundenportal.</p>
+      <button className="hsv-primary" disabled={fileActionBusy} onClick={() => void togglePortalFile(publishFile,notifyOnPublish)}>{fileActionBusy ? 'Veröffentlichen …' : 'Jetzt veröffentlichen'} <Check size={15}/></button>
     </Modal>}
 
     {fileOpen && <Modal title="Datei hochladen" onClose={() => { if (!fileUploading) setFileOpen(false); }}>

@@ -24,8 +24,9 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     if (error || !file || !file.download_enabled || !file.published_at || (file.expires_at && new Date(file.expires_at).getTime() <= Date.now())) {
       return Response.json({ error:'Datei nicht freigegeben' }, { status:404, headers:cors });
     }
-    const signed = await issueSignedToken({ pathname:file.storage_path, operations:['get'], validUntil:Date.now() + 3600_000 });
-    const { presignedUrl } = await presignUrl(signed, { operation:'get', pathname:file.storage_path, access:'private', validUntil:Date.now() + 300_000 });
+    const preview = new URL(request.url).searchParams.get('preview') === '1';
+    const signed = await issueSignedToken({ pathname:file.storage_path, operations:['get'], validUntil:Date.now() + 7200_000 });
+    const { presignedUrl } = await presignUrl(signed, { operation:'get', pathname:file.storage_path, access:'private', validUntil:Date.now() + (preview ? 3600_000 : 300_000) });
     return Response.json({ signedUrl:presignedUrl }, { headers:cors });
   } catch {
     return Response.json({ error:'Datei derzeit nicht verfügbar' }, { status:500, headers:cors });
