@@ -7,8 +7,8 @@
 .media-card button.media-open:focus-visible{outline:2px solid #fff;outline-offset:-3px}
 .media-art{position:relative;aspect-ratio:16/9;background:#232323;color:#f7f7f7;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .media-art img{width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s ease}
-.media-art img[src]{opacity:1}
-.media-art:has(img:not([src])):after{content:'';position:absolute;width:30px;height:30px;border:2px solid #777;border-top-color:#eee;border-radius:50%;animation:media-spin .75s linear infinite}
+.media-art img[data-loaded="1"]{opacity:1}
+.media-art:has(img:not([data-loaded="1"])):after{content:'';position:absolute;width:30px;height:30px;border:2px solid #777;border-top-color:#eee;border-radius:50%;animation:media-spin .75s linear infinite}
 @keyframes media-spin{to{transform:rotate(360deg)}}
 .media-art .media-play{display:grid;place-items:center;border:1px solid #b2b2b2;background:#ffffff2b;width:60px;height:60px;border-radius:50%;font-size:24px}
 .media-art .media-play-overlay{position:absolute;z-index:1;pointer-events:none}

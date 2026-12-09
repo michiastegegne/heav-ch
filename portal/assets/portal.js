@@ -127,7 +127,7 @@ function renderMedia(files) {
       const image = entry.target;
       observer.unobserve(image);
       const file = media.find((item) => item.id === image.dataset.mediaThumbnail);
-      if (file) void mediaUrl(file, "thumbnail").then((url) => { if (image.isConnected && portalData.files.includes(file)) image.src = url; image.onerror = () => { if (image.dataset.fallback) return; image.dataset.fallback="1"; void mediaUrl(file, "full").then((original) => { if(image.isConnected) image.src=original; }).catch(() => { image.alt="Vorschau nicht verfügbar"; }); }; }).catch(() => { image.alt = "Vorschau nicht verfügbar"; });
+      if (file) void mediaUrl(file, "thumbnail").then((url) => { image.onload=()=>{image.dataset.loaded='1';}; if (image.isConnected && portalData.files.includes(file)) image.src = url; image.onerror = () => { if (image.dataset.fallback) return; image.dataset.fallback="1"; void mediaUrl(file, "full").then((original) => { if(image.isConnected) image.src=original; }).catch(() => { image.alt="Vorschau nicht verfügbar"; image.dataset.loaded="1"; }); }; }).catch(() => { image.alt = "Vorschau nicht verfügbar"; image.dataset.loaded="1"; });
     }
   }, { rootMargin:"200px" });
   mediaEl.querySelectorAll("[data-media-thumbnail]").forEach((image) => observer.observe(image));
