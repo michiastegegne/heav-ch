@@ -223,7 +223,7 @@ export default function StudioPage() {
   const [emailTemplates, setEmailTemplates] = useState<EmailTemplateRow[]>([]);
   const [emailMobileView, setEmailMobileView] = useState<'templates'|'history'>('templates');
   const [portal, setPortal] = useState<PortalData>({ memberships:[], invites:[], requests:[], files:[], reviews:[], activity:[] });
-  const [portalMobileView, setPortalMobileView] = useState<'access'|'files'|'requests'|'activity'>('access');
+  const [portalMobileView, setPortalMobileView] = useState<'access'|'files'|'requests'|'activity'>('files');
   const [portalCustomerId, setPortalCustomerId] = useState('');
   const [portalProjectId, setPortalProjectId] = useState('');
   const [settingsMobileView, setSettingsMobileView] = useState<'appearance'|'brand'|'contact'|'billing'|'data'>('appearance');
@@ -330,7 +330,7 @@ export default function StudioPage() {
 
   useEffect(() => {
     if(tab!=='portal' || !activeWorkspaceId) return;
-    const file=portal.files.find((item)=>item.customer_id===(portalCustomerId || customers[0]?.id) &&
+    const file=portal.files.find((item)=>item.customer_id===portalCustomerId &&
       (item.kind==='image' || /\.(jpe?g|png|webp|avif)$/i.test(item.original_filename)) && !item.preview_blob_path &&
       !previewGenerationStarted.current.has(item.id));
     if(!file)return;
@@ -428,6 +428,7 @@ export default function StudioPage() {
     setCustomers([]); setProjects([]); setInvoices([]); setOffers([]); setProducts([]);
     setEmails([]); setEmailTemplates([]); setActivityFeed([]); setTeamInvites([]);
     setPortal({memberships:[], invites:[], requests:[], files:[], reviews:[], activity:[]});
+    setPortalCustomerId(''); setPortalProjectId(''); setPortalMobileView('files');
     setCustomerOpen(false); setProjectOpen(false); setInvoiceOpen(false); setInvoiceHistoryOpen(false);
     setOfferOpen(false); setOfferHistoryOpen(false); setQuickCreateOpen(false); setDepartmentOpen(false);
     setProjectWorkspaceOpen(false); setCustomerWorkspaceOpen(false); setProductOpen(false); setInviteOpen(false);
@@ -461,8 +462,7 @@ export default function StudioPage() {
     return (department?.contact_email || customer?.email || '').trim();
   }
 
-  async function openPortalInvite() {
-    const customerId=customers[0]?.id || '';
+  async function openPortalInvite(customerId = portalCustomerId || customers[0]?.id || '') {
     const items=await loadScopeDepartments(customerId);
     const departmentId=preferredDepartmentId(items);
     setInviteDraft({ customerId, departmentId, email:portalInviteAddress(customerId, departmentId, items) });
@@ -2176,53 +2176,82 @@ export default function StudioPage() {
         </>}
 
         {tab === 'portal' && !secondaryPending && !secondaryIssues['portal'] && <>
-          <div className="hsv-rowtop">
-            <strong>{canAdmin ? `${portal.memberships.length} Mitglieder · ${portal.invites.length} Einladungen` : 'Kundenportal & Dateien'}</strong>
-            {canAdmin && <button className="hsv-primary" disabled={!customers.length} onClick={() => void openPortalInvite()}><Plus size={15}/> Portal-Einladung</button>}
-          </div>
-
-          <div className="hsv-intro" style={{ marginBottom: 18 }}>
-            <span className="hsv-big-logo"><ShieldCheck size={26}/></span>
-            <div><span>KUNDENPORTAL</span><h2>Kunden & Projekte</h2><p>Wähle einen Kunden und ein Projekt. Uploads bleiben zunächst Entwürfe und werden nach der Vorschau separat veröffentlicht.</p></div>
-          </div>
-          <div className="hive-portal-scopes" aria-label="Kundenportale">
-            <div className="hive-portal-scopes-label">KUNDE AUSWÄHLEN</div>
-            <div className="hive-portal-scope-list">{customers.map((customer)=><button key={customer.id} type="button" aria-pressed={(portalCustomerId || customers[0]?.id)===customer.id} onClick={()=>{setPortalCustomerId(customer.id);setPortalProjectId('');}}><span>{customerName(customer).charAt(0).toUpperCase()}</span><strong>{customerName(customer)}</strong><small>{portal.files.filter((file)=>file.customer_id===customer.id).length} Dateien</small></button>)}</div>
-            {!!customers.length && <><div className="hive-portal-scopes-label">PROJEKT</div><div className="hive-portal-project-list"><button type="button" aria-pressed={!portalProjectId} onClick={()=>setPortalProjectId('')}>Alle Projekte</button>{projects.filter((project)=>project.customer_id===(portalCustomerId || customers[0]?.id)).map((project)=><button type="button" key={project.id} aria-pressed={portalProjectId===project.id} onClick={()=>setPortalProjectId(project.id)}>{project.title}</button>)}</div></>}
-          </div>
-          <div className="hive-mobile-subtabs" role="tablist" aria-label="Portal-Bereiche">
-            {canAdmin && <button role="tab" aria-selected={portalMobileView==='access'} onClick={() => setPortalMobileView('access')}>Zugänge</button>}
-            <button role="tab" aria-selected={portalMobileView==='files'} onClick={() => setPortalMobileView('files')}>Dateien</button>
-            {canAdmin && <button role="tab" aria-selected={portalMobileView==='requests'} onClick={() => setPortalMobileView('requests')}>Anfragen</button>}
-            <button role="tab" aria-selected={portalMobileView==='activity'} onClick={() => setPortalMobileView('activity')}>Verlauf</button>
-          </div>
-
+          {!portalCustomerId ? <>
+            <div className="hsv-intro" style={{marginBottom:22}}>
+              <span className="hsv-big-logo"><ShieldCheck size={26}/></span>
+              <div><span>KUNDENPORTALE</span><h2>Deine Kunden</h2><p>Öffne einen Kunden, um seine Projekte, Dateien und Portalzugänge zu verwalten.</p></div>
+            </div>
+            <div className="hive-portal-customer-grid" aria-label="Kundenportale">
+              {customers.map((customer)=>{
+                const customerProjects=projects.filter((project)=>project.customer_id===customer.id);
+                const customerFiles=portal.files.filter((file)=>file.customer_id===customer.id);
+                return <button key={customer.id} type="button" onClick={()=>{setPortalCustomerId(customer.id);setPortalProjectId('');setPortalMobileView('files');}}>
+                  <span className="hive-portal-customer-avatar">{customerName(customer).charAt(0).toUpperCase()}</span>
+                  <strong>{customerName(customer)}</strong>
+                  <small>{customerProjects.length} {customerProjects.length===1?'Projekt':'Projekte'} · {customerFiles.length} {customerFiles.length===1?'Datei':'Dateien'}</small>
+                  <span className="hive-portal-card-link">Kundenbereich öffnen <ArrowUpRight size={15}/></span>
+                </button>;
+              })}
+              {!customers.length && <p className="hsv-empty">Noch keine Kunden. Erstelle zuerst eine Kundenkarte.</p>}
+            </div>
+            {canAdmin && <section className="hive-portal-requests-overview">
+              <div className="hsv-rowtop"><strong>Kundenanfragen</strong></div>
+              <div className="hsv-table">{portal.requests.length ? portal.requests.map((item)=><div key={item.id}>
+                <span className="hsv-letter"><Mail size={16}/></span>
+                <span className="hsv-grow"><strong>{item.company || item.contact_name}</strong><small>{item.email} · {item.status} · {item.message || 'Keine Nachricht'}</small></span>
+                {item.status==='pending' && <><button onClick={()=>void portalAction({action:'request_update',requestId:item.id,status:'accepted'},'Anfrage akzeptiert.')}>Akzeptieren</button><button onClick={()=>void portalAction({action:'request_update',requestId:item.id,status:'declined'},'Anfrage abgelehnt.')}>Ablehnen</button></>}
+              </div>) : <p className="hsv-empty">Keine Portal-Anfragen.</p>}</div>
+            </section>}
+          </> : customers.some((customer)=>customer.id===portalCustomerId) ? <>
+            <nav className="hive-portal-breadcrumb" aria-label="Portalnavigation">
+              <button type="button" onClick={()=>{setPortalCustomerId('');setPortalProjectId('');}}>Kundenportale</button><span>/</span>
+              {portalProjectId ? <button type="button" onClick={()=>setPortalProjectId('')}>{customerName(customers.find((customer)=>customer.id===portalCustomerId))}</button> : <strong>{customerName(customers.find((customer)=>customer.id===portalCustomerId))}</strong>}
+              {portalProjectId && <><span>/</span><strong>{projects.find((project)=>project.id===portalProjectId && project.customer_id===portalCustomerId)?.title || 'Projekt'}</strong></>}
+            </nav>
+            <div className="hive-portal-customer-heading">
+              <div><span className="auth-kicker">{portalProjectId ? 'PROJEKTPORTAL' : 'KUNDENBEREICH'}</span>
+                <h2>{portalProjectId ? projects.find((project)=>project.id===portalProjectId && project.customer_id===portalCustomerId)?.title : customerName(customers.find((customer)=>customer.id===portalCustomerId))}</h2>
+                <p>{portalProjectId ? 'Dateien für dieses Projekt prüfen und veröffentlichen.' : 'Projekte, Dateien und Zugänge dieses Kunden an einem Ort.'}</p></div>
+              <div className="hive-row-actions">
+                {canAdmin && <button className="hsv-outline" onClick={()=>void openPortalInvite(portalCustomerId)}>Zugang einladen</button>}
+                <button className="hsv-primary" onClick={()=>void openPortalFile(portalCustomerId,portalProjectId)}><Plus size={15}/> Datei hochladen</button>
+              </div>
+            </div>
+            {!portalProjectId && <section className="hive-portal-projects-section">
+              <div className="hsv-rowtop"><strong>Projekte</strong></div>
+              <div className="hive-portal-project-grid">
+                {projects.filter((project)=>project.customer_id===portalCustomerId).map((project)=><button type="button" key={project.id} onClick={()=>{setPortalProjectId(project.id);setPortalMobileView('files');}}>
+                  <span className="hsv-letter"><BriefcaseBusiness size={17}/></span><strong>{project.title}</strong>
+                  <small>{stateLabel[project.status] || project.status} · {portal.files.filter((file)=>file.project_id===project.id).length} Dateien</small>
+                  <span>Projekt öffnen <ArrowUpRight size={15}/></span>
+                </button>)}
+                {!projects.some((project)=>project.customer_id===portalCustomerId) && <p className="hsv-empty">Noch kein Projekt. Dateien können direkt beim Kunden abgelegt werden.</p>}
+              </div>
+            </section>}
+            <div className="hive-mobile-subtabs" role="tablist" aria-label="Kundenportal-Bereiche">
+              <button role="tab" aria-selected={portalMobileView==='files'} onClick={()=>setPortalMobileView('files')}>Dateien</button>
+              {canAdmin && <button role="tab" aria-selected={portalMobileView==='access'} onClick={()=>setPortalMobileView('access')}>Zugänge</button>}
+              <button role="tab" aria-selected={portalMobileView==='activity'} onClick={()=>setPortalMobileView('activity')}>Verlauf</button>
+            </div>
           {canAdmin && <section className="hive-portal-section" data-mobile-active={portalMobileView==='access'}>
           <div className="hsv-rowtop"><strong>Mitglieder</strong></div>
-          <div className="hsv-table">{portal.memberships.length ? portal.memberships.map((member) => <div key={member.id}>
+          <div className="hsv-table">{portal.memberships.filter((member)=>member.customer_id===portalCustomerId).length ? portal.memberships.filter((member)=>member.customer_id===portalCustomerId).map((member) => <div key={member.id}>
             <span className="hsv-letter"><Users size={16}/></span>
-            <span className="hsv-grow"><strong>{customerName(customers.find((customer) => customer.id === member.customer_id))}</strong><small>{member.role} · {member.status}</small></span>
+            <span className="hsv-grow"><strong>{member.role === 'owner' ? 'Inhaber' : 'Mitglied'}</strong><small>{member.status}</small></span>
             {member.status === 'active' && <button onClick={() => void portalAction({ action:'revoke_membership', membershipId:member.id }, 'Portal-Zugang widerrufen.')}>Widerrufen</button>}
           </div>) : <p className="hsv-empty">Noch keine Portal-Mitglieder.</p>}</div>
 
           <div className="hsv-rowtop" style={{ marginTop: 24 }}><strong>Einladungen</strong></div>
-          <div className="hsv-table">{portal.invites.length ? portal.invites.map((invite) => <div key={invite.id}>
+          <div className="hsv-table">{portal.invites.filter((invite)=>invite.customer_id===portalCustomerId).length ? portal.invites.filter((invite)=>invite.customer_id===portalCustomerId).map((invite) => <div key={invite.id}>
             <span className="hsv-letter"><Mail size={16}/></span>
             <span className="hsv-grow"><strong>{invite.email}</strong><small>{customerName(customers.find((customer) => customer.id === invite.customer_id))} · gültig bis {new Date(invite.expires_at).toLocaleDateString('de-CH')}</small></span>
             {!invite.accepted_at && !invite.revoked_at && <button onClick={() => void portalAction({ action:'revoke_invite', inviteId:invite.id }, 'Einladung widerrufen.')}>Widerrufen</button>}
           </div>) : <p className="hsv-empty">Keine offenen Einladungen.</p>}</div>
           </section>}
 
-          {canAdmin && <section className="hive-portal-section" data-mobile-active={portalMobileView==='requests'}>
-          <div className="hsv-rowtop" style={{ marginTop: 24 }}><strong>Kundenanfragen</strong></div>
-          <div className="hsv-table">{portal.requests.length ? portal.requests.map((item) => <div key={item.id}>
-            <span className="hsv-letter"><Mail size={16}/></span>
-            <span className="hsv-grow"><strong>{item.company || item.contact_name}</strong><small>{item.email} · {item.status} · {item.message || 'Keine Nachricht'}</small></span>
-            {item.status === 'pending' && <><button onClick={() => void portalAction({ action:'request_update', requestId:item.id, status:'accepted' }, 'Anfrage akzeptiert.')}>Akzeptieren</button><button onClick={() => void portalAction({ action:'request_update', requestId:item.id, status:'declined' }, 'Anfrage abgelehnt.')}>Ablehnen</button></>}
-          </div>) : <p className="hsv-empty">Keine Portal-Anfragen.</p>}</div>
-
+          {canAdmin && <section className="hive-portal-section" data-mobile-active={portalMobileView==='access'}>
           <div className="hsv-rowtop" style={{ marginTop: 24 }}><strong>Reviews</strong></div>
-          <div className="hsv-table">{portal.reviews.length ? portal.reviews.map((review) => <div key={review.id}>
+          <div className="hsv-table">{portal.reviews.filter((review)=>review.customer_id===portalCustomerId).length ? portal.reviews.filter((review)=>review.customer_id===portalCustomerId).map((review) => <div key={review.id}>
             <span className="hsv-letter"><FileText size={16}/></span>
             <span className="hsv-grow"><strong>{review.reviewer_name}</strong><small>{customerName(customers.find((customer) => customer.id === review.customer_id))} · {review.status} · {review.body}</small></span>
             {review.status === 'pending' && <><button onClick={() => void portalAction({ action:'review_update', reviewId:review.id, status:'approved' }, 'Review freigegeben.')}>Freigeben</button><button onClick={() => void portalAction({ action:'review_update', reviewId:review.id, status:'rejected' }, 'Review abgelehnt.')}>Ablehnen</button></>}
@@ -2231,13 +2260,12 @@ export default function StudioPage() {
 
           <section className="hive-portal-section" data-mobile-active={portalMobileView==='files'}>
           <div className="hsv-rowtop" style={{ marginTop: 24 }}>
-            <strong>{portalProjectId ? projects.find((project)=>project.id===portalProjectId)?.title || 'Projektdateien' : `${customerName(customers.find((customer)=>customer.id===(portalCustomerId || customers[0]?.id)))} · Dateien`}</strong>
+            <strong>{portalProjectId ? 'Projektdateien' : 'Dateien dieses Kunden'}</strong>
             <div className="hive-row-actions">
               {portalProjectId && portal.files.filter((file)=>file.project_id===portalProjectId && !file.published_at).length>1 && <button className="hsv-outline" onClick={()=>{setPublishBatch(portal.files.filter((file)=>file.project_id===portalProjectId && !file.published_at));setNotifyOnPublish(true);}}>Alle Entwürfe veröffentlichen</button>}
-              <button className="hsv-primary" disabled={!customers.length} onClick={() => void openPortalFile(portalCustomerId || customers[0]?.id,portalProjectId)}><Plus size={15}/> Medien hinzufügen</button>
             </div>
           </div>
-          <div className="hsv-table">{portal.files.filter((file)=>file.customer_id===(portalCustomerId || customers[0]?.id) && (!portalProjectId || file.project_id===portalProjectId)).length ? portal.files.filter((file)=>file.customer_id===(portalCustomerId || customers[0]?.id) && (!portalProjectId || file.project_id===portalProjectId)).map((file) => <div key={file.id}>
+          <div className="hsv-table">{portal.files.filter((file)=>file.customer_id===portalCustomerId && (!portalProjectId || file.project_id===portalProjectId)).length ? portal.files.filter((file)=>file.customer_id===portalCustomerId && (!portalProjectId || file.project_id===portalProjectId)).map((file) => <div key={file.id}>
             <span className="hsv-letter"><FileText size={16}/></span>
             <span className="hsv-grow"><strong>{file.title}</strong><small>{file.original_filename} · {file.kind} · {file.published_at ? 'veröffentlicht' : 'Entwurf'}{file.bytes ? ` · ${(file.bytes / 1024 / 1024).toFixed(1)} MB` : ''}</small></span>
             <button onClick={() => void downloadPortalFile(file)}>Download</button>
@@ -2245,16 +2273,17 @@ export default function StudioPage() {
             {(file.kind==='video' || file.kind==='image') && <label className="hive-portal-cover-action">{filePreviewUploadBusy && filePreviewUploadId===file.id ? 'Cover lädt …' : file.preview_blob_path ? 'Cover ändern' : 'Cover hinzufügen'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={filePreviewUploadBusy} onChange={(event)=>{const selected=event.target.files?.[0];if(selected)void uploadFilePreview(file,selected);event.target.value='';}}/></label>}
             <button disabled={fileActionBusy} onClick={() => { if (file.published_at) void togglePortalFile(file); else { setNotifyOnPublish(true); setPublishFile(file); } }}>{file.published_at ? 'Zurückziehen' : 'Veröffentlichen'}</button>
             <button aria-label="Datei löschen" onClick={() => void deletePortalFile(file)}><Trash2 size={16}/></button>
-          </div>) : <p className="hsv-empty">Hier sind noch keine Dateien. Öffne das Projekt und füge Medien hinzu.</p>}</div>
+          </div>) : <p className="hsv-empty">Noch keine Dateien vorhanden. Über «Datei hochladen» kannst du hier Medien oder Dokumente hinzufügen.</p>}</div>
           </section>
 
           <section className="hive-portal-section" data-mobile-active={portalMobileView==='activity'}>
           <div className="hsv-rowtop" style={{ marginTop: 24 }}><strong>Letzte Aktivität</strong></div>
-          <div className="hsv-table">{portal.activity.slice(0, 20).map((item) => <div key={item.id}>
+          <div className="hsv-table">{portal.activity.filter((item)=>item.customer_id===portalCustomerId).slice(0, 20).map((item) => <div key={item.id}>
             <span className="hsv-letter"><RefreshCw size={15}/></span>
             <span className="hsv-grow"><strong>{item.summary}</strong><small>{item.event_type} · {new Date(item.created_at).toLocaleString('de-CH')}</small></span>
           </div>)}</div>
           </section>
+          </> : <div className="hsv-empty">Dieser Kunde ist nicht mehr verfügbar. <button onClick={()=>{setPortalCustomerId('');setPortalProjectId('');}}>Zur Übersicht</button></div>}
         </>}
 
         {tab === 'activity' && !secondaryPending && !secondaryIssues['activity'] && <>
@@ -2494,11 +2523,11 @@ export default function StudioPage() {
       <form onSubmit={uploadPortalFile}>
         <p className="hsv-warning"><strong>{customerName(customers.find((customer)=>customer.id===fileDraft.customerId))}</strong>{fileDraft.projectId ? ` · ${projects.find((project)=>project.id===fileDraft.projectId)?.title || ''}` : ' · Alle Projekte'}</p>
         <label>Abteilung<select required disabled={Boolean(fileDraft.projectId)} value={fileDraft.departmentId} onChange={(e) => setFileDraft({ ...fileDraft, departmentId:e.target.value })}>{scopeDepartments.map((department) => <option key={department.id} value={department.id}>{department.name}{department.is_default ? ' · Standard' : ''}</option>)}</select></label>
-        <label>Projekt<select value={fileDraft.projectId} onChange={(e) => {
+        {!portalProjectId && <label>Projekt<select value={fileDraft.projectId} onChange={(e) => {
           const projectId=e.target.value;
           const project=projects.find((item) => item.id===projectId);
           setFileDraft({ ...fileDraft, projectId, departmentId:project?.department_id || fileDraft.departmentId });
-        }}><option value="">Kein Projekt</option>{projects.filter((project) => project.customer_id === fileDraft.customerId).map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
+        }}><option value="">Direkt beim Kunden</option>{projects.filter((project) => project.customer_id === fileDraft.customerId).map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>}
         <label>Titel<input value={fileDraft.title} onChange={(e) => setFileDraft({ ...fileDraft, title:e.target.value })} placeholder="z.B. Final Photos"/></label>
         <label>Typ<select value={fileDraft.kind} onChange={(e) => setFileDraft({ ...fileDraft, kind:e.target.value as typeof fileDraft.kind })}><option value="document">Dokument</option><option value="image">Bild</option><option value="video">Video</option><option value="gallery">Galerie</option><option value="offer">Offerte</option></select></label>
         <label><span className="hive-field-label"><Paperclip size={14} aria-hidden="true"/> {fileDraft.kind==='image' ? 'Fotos auswählen' : 'Datei auswählen'}</span><input required multiple={fileDraft.kind==='image' || fileDraft.kind==='gallery'} disabled={fileUploading || fileUploadDone} type="file" accept={fileDraft.kind==='image' ? 'image/*' : fileDraft.kind==='video' ? 'video/*' : undefined} onChange={(e) => setFileDraft({ ...fileDraft, files:Array.from(e.target.files || []) })}/></label>
