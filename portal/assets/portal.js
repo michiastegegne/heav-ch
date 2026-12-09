@@ -121,10 +121,11 @@ function renderMedia(files) {
   for (const file of media) {
     const project = portalData.projects.find((item) => item.id === file.project_id);
     const title = project?.title || "Weitere Medien";
-    if (!groups.has(title)) groups.set(title, []);
-    groups.get(title).push(file);
+    const groupId = file.project_id || 'unassigned';
+    if (!groups.has(groupId)) groups.set(groupId, {title,items:[]});
+    groups.get(groupId).items.push(file);
   }
-  mediaEl.innerHTML = [...groups].map(([title, items]) => `<div class="media-group"><div class="media-group-head"><h3>${esc(title)}</h3>${items[0]?.project_id ? `<button type="button" class="gallery-share-trigger" data-gallery-project="${esc(items[0].project_id)}">Galerie öffnen & teilen ↗</button>` : ''}</div><div class="media-grid">${items.map((file) => `<article class="media-card"><button class="media-open" type="button" data-media-id="${esc(file.id)}"><span class="media-art">${mediaType(file) === "image" || file.preview_blob_path ? `<img data-media-thumbnail="${esc(file.id)}" loading="lazy" alt="${esc(file.title)}"/>${mediaType(file) === "video" ? `<span class="media-play media-play-overlay" aria-hidden="true">▶</span>` : ""}` : `<span class="media-play" aria-hidden="true">▶</span>`}</span><span class="media-info"><strong>${esc(file.title)}</strong><small>${mediaType(file) === "video" ? "Film ansehen" : "Foto ansehen"}</small></span></button></article>`).join("")}</div></div>`).join("");
+  mediaEl.innerHTML = [...groups].map(([projectId, group]) => `<div class="media-group"><div class="media-group-head"><h3>${esc(group.title)}</h3>${projectId !== 'unassigned' ? `<button type="button" class="gallery-share-trigger" data-gallery-project="${esc(projectId)}">Galerie öffnen & teilen ↗</button>` : ''}</div><div class="media-grid">${group.items.map((file) => `<article class="media-card"><button class="media-open" type="button" data-media-id="${esc(file.id)}"><span class="media-art">${mediaType(file) === "image" || file.preview_blob_path ? `<img data-media-thumbnail="${esc(file.id)}" loading="lazy" alt="${esc(file.title)}"/>${mediaType(file) === "video" ? `<span class="media-play media-play-overlay" aria-hidden="true">▶</span>` : ""}` : `<span class="media-play" aria-hidden="true">▶</span>`}</span><span class="media-info"><strong>${esc(file.title)}</strong><small>${mediaType(file) === "video" ? "Film ansehen" : "Foto ansehen"}</small></span></button></article>`).join("")}</div></div>`).join("");
   const observer = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
