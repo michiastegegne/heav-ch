@@ -26,6 +26,7 @@ const mediaDialog = document.querySelector("#media-dialog");
 const mediaStage = document.querySelector("#media-stage");
 let activeMedia = [];
 let activeMediaIndex = -1;
+const mediaUrls = new Map();
 const projectCount = document.querySelector("#project-count");
 const customerSwitcher = document.querySelector("#portal-customer-switcher");
 const customerSelect = document.querySelector("#portal-customer-select");
@@ -109,7 +110,7 @@ function mediaType(file) {
   return "file";
 }
 function renderMedia(files) {
-  const media = files.filter((file) => file.download_enabled && mediaType(file) !== "file");
+  const media = files.filter((file) => mediaType(file) !== "file");
   mediaSection.hidden = !media.length;
   mediaNav.hidden = !media.length;
   const groups = new Map();
@@ -119,14 +120,14 @@ function renderMedia(files) {
     if (!groups.has(title)) groups.set(title, []);
     groups.get(title).push(file);
   }
-  mediaEl.innerHTML = [...groups].map(([title, items]) => `<div class="media-group"><h3>${esc(title)}</h3><div class="media-grid">${items.map((file) => `<article class="media-card"><button class="media-open" type="button" data-media-id="${esc(file.id)}"><span class="media-art">${mediaType(file) === "image" ? `<img data-media-thumbnail="${esc(file.id)}" loading="lazy" alt="${esc(file.title)}"/>` : `<span class="media-play" aria-hidden="true">▶</span>`}</span><span class="media-info"><strong>${esc(file.title)}</strong><small>${mediaType(file) === "video" ? "Film ansehen" : "Foto ansehen"}</small></span></button></article>`).join("")}</div></div>`).join("");
+  mediaEl.innerHTML = [...groups].map(([title, items]) => `<div class="media-group"><h3>${esc(title)}</h3><div class="media-grid">${items.map((file) => `<article class="media-card"><button class="media-open" type="button" data-media-id="${esc(file.id)}"><span class="media-art">${mediaType(file) === "image" || file.preview_blob_path ? `<img data-media-thumbnail="${esc(file.id)}" loading="lazy" alt="${esc(file.title)}"/>${mediaType(file) === "video" ? `<span class="media-play media-play-overlay" aria-hidden="true">▶</span>` : ""}` : `<span class="media-play" aria-hidden="true">▶</span>`}</span><span class="media-info"><strong>${esc(file.title)}</strong><small>${mediaType(file) === "video" ? "Film ansehen" : "Foto ansehen"}</small></span></button></article>`).join("")}</div></div>`).join("");
   const observer = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
       const image = entry.target;
       observer.unobserve(image);
       const file = media.find((item) => item.id === image.dataset.mediaThumbnail);
-      if (file) void mediaUrl(file).then((url) => { if (image.isConnected && portalData.files.includes(file)) image.src = url; }).catch(() => { image.alt = "Vorschau nicht verfügbar"; });
+      if (file) void mediaUrl(file, "thumbnail").then((url) => { if (image.isConnected && portalData.files.includes(file)) image.src = url; image.onerror = () => { if (image.dataset.fallback) return; image.dataset.fallback="1"; void mediaUrl(file, "full").then((original) => { if(image.isConnected) image.src=original; }).catch(() => { image.alt="Vorschau nicht verfügbar"; }); }; }).catch(() => { image.alt = "Vorschau nicht verfügbar"; });
     }
   }, { rootMargin:"200px" });
   mediaEl.querySelectorAll("[data-media-thumbnail]").forEach((image) => observer.observe(image));
@@ -135,17 +136,31 @@ function renderFiles(files) {
   const documents = files.filter((file) => mediaType(file) === "file");
   filesEl.innerHTML = documents.length ? documents.map((file) => `<article class="file-row"><div><span class="file-kind">${esc(kind(file.kind))}</span><strong>${esc(file.title)}</strong><small>${esc(file.original_filename)}</small></div>${file.download_enabled ? `<button class="download-button" type="button" data-file-id="${esc(file.id)}">Download</button>` : ""}</article>`).join("") : empty("Noch keine Dokumente freigegeben.");
 }
-async function mediaUrl(file) {
-  if (file.storage_bucket === "vercel-blob") {
+async function mediaUrl(file, variant = "full") {
+  const key = `${file.id}:${variant}`;
+  const cached = mediaUrls.get(key);
+  if (cached && cached.until > Date.now()) return cached.url;
+  let url;
+  if (file.preview_blob_path && variant === "thumbnail") {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw new Error("Bitte melde dich erneut an.");
+    const response = await fetch(`https://os.michiastegegne.com/api/hive/portal-file/${encodeURIComponent(file.id)}?thumbnail=1`, { headers: { Authorization:`Bearer ${data.session.access_token}` } });
+    if (!response.ok) throw new Error("Cover nicht verfügbar.");
+    url = (await response.json()).signedUrl;
+  } else if (file.storage_bucket === "vercel-blob") {
     const { data } = await supabase.auth.getSession();
     if (!data.session) throw new Error("Bitte melde dich erneut an.");
     const response = await fetch(`https://os.michiastegegne.com/api/hive/portal-file/${encodeURIComponent(file.id)}?preview=1`, { headers: { Authorization: `Bearer ${data.session.access_token}` } });
     if (!response.ok) throw new Error("Medium ist derzeit nicht verfügbar.");
-    return (await response.json()).signedUrl;
+    url = (await response.json()).signedUrl;
+  } else {
+    const options = variant === "thumbnail" ? { transform:{ width:480, height:360, resize:"cover", quality:58 } } : variant === "display" && mediaType(file) === "image" ? { transform:{ width:1800, quality:78 } } : undefined;
+    const { data, error } = await supabase.storage.from(file.storage_bucket).createSignedUrl(file.storage_path, 1800, options);
+    if (error || !data) throw new Error("Medium ist derzeit nicht verfügbar.");
+    url = data.signedUrl;
   }
-  const { data, error } = await supabase.storage.from(file.storage_bucket).createSignedUrl(file.storage_path, 3600);
-  if (error || !data) throw new Error("Medium ist derzeit nicht verfügbar.");
-  return data.signedUrl;
+  mediaUrls.set(key,{url,until:Date.now()+240000});
+  return url;
 }
 async function showMedia(index) {
   if (index < 0 || index >= activeMedia.length) return;
@@ -156,19 +171,39 @@ async function showMedia(index) {
   document.querySelector("#media-dialog-title").textContent = file.title;
   document.querySelector("#media-dialog-project").textContent = project?.title || "DEINE MEDIEN";
   document.querySelector("#media-counter").textContent = mediaType(file) === "image" ? `${index + 1} / ${activeMedia.length}` : file.original_filename;
+  document.querySelector("#media-download").hidden = !file.download_enabled;
   document.querySelector("#media-prev").hidden = document.querySelector("#media-next").hidden = mediaType(file) !== "image" || activeMedia.length < 2;
   const loadingMessage = document.createElement("p"); loadingMessage.textContent = "Medium wird geladen …";
   mediaStage.append(loadingMessage);
   if (!mediaDialog.open) mediaDialog.showModal();
   try {
-    const url = await mediaUrl(file);
+    const isVideo = mediaType(file) === "video";
+    if (!isVideo && file.preview_blob_path) {
+      void mediaUrl(file,"thumbnail").then((quickUrl)=>{
+        if (!mediaDialog.open || activeMedia[activeMediaIndex]?.id!==file.id || mediaStage.querySelector('img')) return;
+        const quick=document.createElement("img");quick.alt=file.title;quick.src=quickUrl;
+        mediaStage.replaceChildren(quick);
+      }).catch(()=>{});
+    }
+    const url = await mediaUrl(file, isVideo ? "full" : "display");
     if (!mediaDialog.open || activeMedia[activeMediaIndex]?.id !== file.id) return;
-    const element = document.createElement(mediaType(file) === "video" ? "video" : "img");
-    element.src = url;
-    if (element.tagName === "VIDEO") { element.controls = true; element.playsInline = true; element.preload = "metadata"; }
-    else element.alt = file.title;
-    element.onerror = () => { mediaStage.textContent = "Medium konnte nicht geladen werden."; };
-    mediaStage.replaceChildren(element);
+    const element = document.createElement(isVideo ? "video" : "img");
+    if (isVideo) {
+      element.controls = true; element.playsInline = true; element.preload = "metadata";
+      if(file.preview_blob_path) void mediaUrl(file,"thumbnail").then((poster)=>{if(element.isConnected)element.poster=poster;});
+      element.src = url;
+      element.onerror = () => { mediaStage.textContent = "Video konnte nicht geladen werden."; };
+      mediaStage.replaceChildren(element);
+    } else {
+      element.alt = file.title;
+      element.onload = () => { if(mediaDialog.open && activeMedia[activeMediaIndex]?.id===file.id)mediaStage.replaceChildren(element); };
+      element.onerror = () => {
+        if(element.dataset.fallback) {if(!file.preview_blob_path)mediaStage.textContent="Foto konnte nicht geladen werden.";return;}
+        element.dataset.fallback="1";
+        void mediaUrl(file,"full").then((original)=>{element.src=original;}).catch(()=>{if(!file.preview_blob_path)mediaStage.textContent="Foto konnte nicht geladen werden.";});
+      };
+      element.src = url;
+    }
   } catch (error) { mediaStage.textContent = error.message || "Medium konnte nicht geladen werden."; }
 }
 async function loadCustomerData(membership) {
@@ -177,7 +212,7 @@ async function loadCustomerData(membership) {
   const [projects, invoices, files, offers] = await Promise.all([
     supabase.from("projects").select("id,title,description,status,start_date,due_date").eq("customer_id", customerId).eq("department_id", departmentId).order("created_at", { ascending: false }),
     supabase.from("invoices").select("id,invoice_number,due_date,total_rappen,status").eq("customer_id", customerId).eq("department_id", departmentId).order("issue_date", { ascending: false }),
-    supabase.from("customer_files").select("id,project_id,title,original_filename,storage_bucket,storage_path,kind,download_enabled").eq("customer_id", customerId).eq("department_id", departmentId).order("published_at", { ascending: false }),
+    supabase.from("customer_files").select("id,project_id,title,original_filename,storage_bucket,storage_path,preview_blob_path,kind,download_enabled").eq("customer_id", customerId).eq("department_id", departmentId).order("published_at", { ascending: false }),
     supabase.from("offers").select("id,offer_number,title,valid_until,status,notes,terms,total_rappen,accepted_at,offer_items(id,position,description,quantity,unit_price_rappen)").eq("customer_id", customerId).eq("department_id", departmentId).order("issue_date", { ascending: false }),
   ]);
   [projects, invoices, files, offers].forEach((result) => { if (result.error) throw result.error; });
@@ -340,7 +375,7 @@ async function loadPortal() {
     if (!button) return;
     const file = portalData.files.find((item) => item.id === button.dataset.mediaId);
     if (!file) return;
-    activeMedia = portalData.files.filter((item) => item.project_id === file.project_id && mediaType(item) === "image" && item.download_enabled);
+    activeMedia = portalData.files.filter((item) => item.project_id === file.project_id && mediaType(item) === "image");
     if (mediaType(file) === "video") activeMedia = [file];
     void showMedia(activeMedia.findIndex((item) => item.id === file.id));
   });
