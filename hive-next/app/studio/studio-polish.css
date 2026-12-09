@@ -1381,3 +1381,21 @@ html[data-theme="dark"] .hive-calendar-day[data-today="true"]>span{color:#111}
     background:var(--mobile-surface);
   }
 }
+
+/* Portal workspace: customer and project first, then draft and publish. */
+.hive-portal-scopes{display:grid;gap:10px;margin:20px 0 28px}
+.hive-portal-scopes-label{font-size:11px;letter-spacing:.13em;color:var(--muted);font-weight:650;margin-top:8px}
+.hive-portal-scope-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.hive-portal-scope-list button{display:flex;align-items:center;gap:11px;text-align:left;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);cursor:pointer;min-width:0}
+.hive-portal-scope-list button[aria-pressed="true"],.hive-portal-project-list button[aria-pressed="true"]{border-color:#7b8591;background:var(--surface-soft)}
+.hive-portal-scope-list button>span{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:11px;background:var(--surface-soft)}
+.hive-portal-scope-list button strong{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hive-portal-scope-list button small{font-size:11px;color:var(--muted);white-space:nowrap;margin-left:auto}
+.hive-portal-project-list{display:flex;gap:8px;flex-wrap:wrap}
+.hive-portal-project-list button{min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer}
+.hive-portal-cover-action{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 12px;border:1px solid var(--line);border-radius:18px;color:var(--ink);cursor:pointer;font-size:11px;white-space:nowrap}
+.hive-portal-cover-action input{position:absolute;width:1px;height:1px;opacity:0}
+.hive-file-progress{padding:20px;gap:14px;background:var(--surface);border-color:var(--line)}
+.hive-file-progress progress{height:10px}
+.hive-file-progress small{line-height:1.5}
+@media(max-width:600px){.hive-portal-scope-list{grid-template-columns:1fr 1fr}.hive-portal-scope-list button{display:grid;grid-template-columns:38px 1fr;gap:4px 8px}.hive-portal-scope-list button small{grid-column:2;margin:0}.hive-portal-project-list{flex-wrap:nowrap;overflow-x:auto;padding-bottom:5px}.hive-portal-project-list button{flex:none}}

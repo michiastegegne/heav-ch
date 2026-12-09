@@ -19,7 +19,7 @@ async function loadFile(
 ) {
   const { data, error } = await supabase
     .from('customer_files')
-    .select('id, workspace_id, customer_id, project_id, title, original_filename, storage_bucket, storage_path, kind, bytes, mime_type, download_enabled, published_at, expires_at, created_at')
+    .select('id, workspace_id, customer_id, project_id, title, original_filename, storage_bucket, storage_path, preview_blob_path, kind, bytes, mime_type, download_enabled, published_at, expires_at, created_at')
     .eq('id', fileId)
     .single();
   if (error || !data) throw error || new Error('File not found');
@@ -158,6 +158,8 @@ export async function DELETE(
       .eq('id', fileId)
       .eq('workspace_id', file.workspace_id);
     if (error) throw error;
+
+    if (file.preview_blob_path) await del(file.preview_blob_path).catch(() => {});
 
     return new Response(null, { status: 204 });
   } catch (error) {

@@ -19,14 +19,19 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const { id } = await context.params;
     if (!/^[0-9a-f-]{36}$/i.test(id)) return Response.json({ error:'Datei nicht gefunden' }, { status:404, headers:cors });
     const { data:file, error } = await supabase.from('customer_files')
-      .select('storage_bucket,storage_path,download_enabled,published_at,expires_at')
-      .eq('id', id).eq('storage_bucket','vercel-blob').single();
-    if (error || !file || !file.download_enabled || !file.published_at || (file.expires_at && new Date(file.expires_at).getTime() <= Date.now())) {
+      .select('storage_bucket,storage_path,preview_blob_path,download_enabled,published_at,expires_at')
+      .eq('id', id).single();
+    const params = new URL(request.url).searchParams;
+    const isPreview = params.get('preview') === '1' || params.get('thumbnail') === '1';
+    if (error || !file || (!file.download_enabled && !isPreview) || !file.published_at || (file.expires_at && new Date(file.expires_at).getTime() <= Date.now())) {
       return Response.json({ error:'Datei nicht freigegeben' }, { status:404, headers:cors });
     }
-    const preview = new URL(request.url).searchParams.get('preview') === '1';
-    const signed = await issueSignedToken({ pathname:file.storage_path, operations:['get'], validUntil:Date.now() + 7200_000 });
-    const { presignedUrl } = await presignUrl(signed, { operation:'get', pathname:file.storage_path, access:'private', validUntil:Date.now() + (preview ? 3600_000 : 300_000) });
+    const thumbnail = params.get('thumbnail') === '1';
+    const pathname = thumbnail ? file.preview_blob_path : file.storage_bucket === 'vercel-blob' ? file.storage_path : null;
+    if (!pathname) return Response.json({error:'Vorschau nicht verfügbar'},{status:404,headers:cors});
+    const preview = params.get('preview') === '1';
+    const signed = await issueSignedToken({ pathname, operations:['get'], validUntil:Date.now() + 7200_000 });
+    const { presignedUrl } = await presignUrl(signed, { operation:'get', pathname, access:'private', validUntil:Date.now() + (preview ? 3600_000 : 300_000) });
     return Response.json({ signedUrl:presignedUrl }, { headers:cors });
   } catch {
     return Response.json({ error:'Datei derzeit nicht verfügbar' }, { status:500, headers:cors });

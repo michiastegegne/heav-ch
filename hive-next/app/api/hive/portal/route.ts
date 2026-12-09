@@ -55,7 +55,7 @@ export async function GET(request: Request) {
         .eq('workspace_id', workspaceId)
         .order('created_at', { ascending: false }),
       supabase.from('customer_files')
-        .select('id, workspace_id, customer_id, department_id, project_id, title, original_filename, kind, bytes, mime_type, download_enabled, published_at, expires_at, created_at')
+        .select('id, workspace_id, customer_id, department_id, project_id, title, original_filename, kind, bytes, mime_type, download_enabled, published_at, expires_at, preview_blob_path, created_at')
         .eq('workspace_id', workspaceId)
         .order('created_at', { ascending: false }),
       supabase.from('customer_reviews')

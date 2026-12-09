@@ -95,7 +95,7 @@ type Settings = {
 type PortalMembership = { id:string; customer_id:string; department_id:string; user_id:string; role:string; status:string; invited_at:string; accepted_at:string|null; revoked_at:string|null; created_at:string };
 type PortalInvite = { id:string; customer_id:string; department_id:string; email:string; expires_at:string; accepted_at:string|null; revoked_at:string|null; created_at:string };
 type PortalRequest = { id:string; customer_id:string|null; company:string; contact_name:string; email:string; phone:string; message:string; status:string; reviewed_at:string|null; created_at:string };
-type PortalFile = { id:string; customer_id:string; project_id:string|null; title:string; original_filename:string; kind:string; bytes:number|null; download_enabled:boolean; published_at:string|null; expires_at:string|null; created_at:string };
+type PortalFile = { id:string; customer_id:string; project_id:string|null; title:string; original_filename:string; kind:string; bytes:number|null; download_enabled:boolean; published_at:string|null; expires_at:string|null; preview_blob_path:string|null; created_at:string };
 type PortalReview = { id:string; customer_id:string; reviewer_name:string; body:string; status:string; published_at:string|null; created_at:string };
 type PortalActivity = { id:string; customer_id:string|null; actor_type:string; visibility:string; event_type:string; entity_type:string; summary:string; created_at:string };
 type PortalData = { memberships:PortalMembership[]; invites:PortalInvite[]; requests:PortalRequest[]; files:PortalFile[]; reviews:PortalReview[]; activity:PortalActivity[] };
@@ -224,6 +224,8 @@ export default function StudioPage() {
   const [emailMobileView, setEmailMobileView] = useState<'templates'|'history'>('templates');
   const [portal, setPortal] = useState<PortalData>({ memberships:[], invites:[], requests:[], files:[], reviews:[], activity:[] });
   const [portalMobileView, setPortalMobileView] = useState<'access'|'files'|'requests'|'activity'>('access');
+  const [portalCustomerId, setPortalCustomerId] = useState('');
+  const [portalProjectId, setPortalProjectId] = useState('');
   const [settingsMobileView, setSettingsMobileView] = useState<'appearance'|'brand'|'contact'|'billing'|'data'>('appearance');
   const [settings, setSettings] = useState<Settings | null>(null);
   const [activityFeed, setActivityFeed] = useState<UnifiedActivity[]>([]);
@@ -304,20 +306,40 @@ export default function StudioPage() {
   const [fileEdit, setFileEdit] = useState<PortalFile|null>(null);
   const [fileEditTitle, setFileEditTitle] = useState('');
   const [fileEditName, setFileEditName] = useState('');
+  const [fileEditDownload, setFileEditDownload] = useState(true);
   const [publishFile, setPublishFile] = useState<PortalFile|null>(null);
+  const [publishBatch, setPublishBatch] = useState<PortalFile[]|null>(null);
   const [notifyOnPublish, setNotifyOnPublish] = useState(true);
   const [fileActionBusy, setFileActionBusy] = useState(false);
   const [fileUploading, setFileUploading] = useState(false);
   const [fileUploadPercent, setFileUploadPercent] = useState(0);
   const [fileUploadStage, setFileUploadStage] = useState('');
-  const [fileDraft, setFileDraft] = useState<{ customerId:string; departmentId:string; projectId:string; title:string; kind:'image'|'video'|'gallery'|'offer'|'document'; file:File|null }>({
-    customerId:'', departmentId:'', projectId:'', title:'', kind:'document', file:null,
+  const [fileUploadDone, setFileUploadDone] = useState(false);
+  const [fileUploadBytes, setFileUploadBytes] = useState(0);
+  const [filePreviewUploadId, setFilePreviewUploadId] = useState('');
+  const [filePreviewUploadBusy, setFilePreviewUploadBusy] = useState(false);
+  const previewGenerationStarted = useRef(new Set<string>());
+  const [fileDraft, setFileDraft] = useState<{ customerId:string; departmentId:string; projectId:string; title:string; kind:'image'|'video'|'gallery'|'offer'|'document'; files:File[] }>({
+    customerId:'', departmentId:'', projectId:'', title:'', kind:'document', files:[],
   });
   const hasOpenOverlay =
     installOpen || mobileMenuOpen || quickCreateOpen || searchOpen || businessOpen || teamOpen ||
     customerOpen || customerWorkspaceOpen || departmentOpen || projectOpen ||
     projectWorkspaceOpen || invoiceOpen || invoiceHistoryOpen || offerOpen || offerHistoryOpen || productOpen || inviteOpen ||
-    fileOpen || Boolean(sendConfirmation) || Boolean(fileEdit) || Boolean(publishFile);
+    fileOpen || Boolean(sendConfirmation) || Boolean(fileEdit) || Boolean(publishFile) || Boolean(publishBatch);
+
+  useEffect(() => {
+    if(tab!=='portal' || !activeWorkspaceId) return;
+    const file=portal.files.find((item)=>item.customer_id===(portalCustomerId || customers[0]?.id) &&
+      (item.kind==='image' || /\.(jpe?g|png|webp|avif)$/i.test(item.original_filename)) && !item.preview_blob_path &&
+      !previewGenerationStarted.current.has(item.id));
+    if(!file)return;
+    previewGenerationStarted.current.add(file.id);
+    void requestJson<{previewBlobPath:string}>(`/api/hive/files/${file.id}/preview`,{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'generate'}),
+    }).then((result)=>setPortal((current)=>({...current,files:current.files.map((entry)=>entry.id===file.id ? {...entry,preview_blob_path:result.previewBlobPath} : entry)})))
+      .catch(()=>{});
+  },[tab,portal.files,portalCustomerId,customers,activeWorkspaceId]);
 
   useEffect(() => {
     const closeFullscreenWorkspace=(event:KeyboardEvent) => {
@@ -447,17 +469,20 @@ export default function StudioPage() {
     setInviteOpen(true);
   }
 
-  async function openPortalFile() {
-    const customerId=customers[0]?.id || '';
+  async function openPortalFile(customerId = portalCustomerId || customers[0]?.id || '', projectId = '') {
+    if (!customerId) return;
     const items=await loadScopeDepartments(customerId);
+    const project=projects.find((item)=>item.id===projectId && item.customer_id===customerId);
     setFileDraft({
       customerId,
-      departmentId:preferredDepartmentId(items),
-      projectId:'',
+      departmentId:project?.department_id || preferredDepartmentId(items),
+      projectId:project?.id || '',
       title:'',
       kind:'document',
-      file:null,
+      files:[],
     });
+    setFileUploadDone(false);
+    setFileUploadPercent(0);
     setFileOpen(true);
   }
 
@@ -1553,81 +1578,130 @@ export default function StudioPage() {
     }
   }
 
+  async function createVideoCover(file: File):Promise<Blob|null> {
+    if (!file.type.startsWith('video/')) return null;
+    return new Promise((resolve) => {
+      const url=URL.createObjectURL(file);
+      const video=document.createElement('video');
+      video.muted=true; video.preload='metadata'; video.playsInline=true;
+      let finished=false;
+      const done=(blob:Blob|null)=>{if(finished)return;finished=true;clearTimeout(timeout);video.removeAttribute('src');video.load();URL.revokeObjectURL(url);resolve(blob);};
+      const timeout=setTimeout(()=>done(null),12000);
+      video.onloadedmetadata=()=>{ video.currentTime=Math.min(0.2,Math.max(0,video.duration-0.01)); };
+      video.onseeked=()=>{
+        try {
+          if(!video.videoWidth || !video.videoHeight) return done(null);
+          const canvas=document.createElement('canvas');
+          canvas.width=Math.min(960,video.videoWidth);
+          canvas.height=Math.round(canvas.width*video.videoHeight/video.videoWidth);
+          canvas.getContext('2d')?.drawImage(video,0,0,canvas.width,canvas.height);
+          canvas.toBlob((blob)=>done(blob),'image/webp',0.74);
+        } catch {done(null);}
+      };
+      video.onerror=()=>done(null);
+      video.src=url;
+    });
+  }
+
+  function uploadSignedFile(url:string,file:File,onProgress:(loaded:number)=>void):Promise<void> {
+    return new Promise((resolve,reject)=>{
+      const xhr=new XMLHttpRequest();
+      xhr.open('PUT',url);
+      xhr.setRequestHeader('x-upsert','false');
+      xhr.upload.onprogress=(event)=>{if(event.lengthComputable)onProgress(event.loaded);};
+      xhr.onload=()=>xhr.status>=200 && xhr.status<300 ? resolve() : reject(new Error(`Upload fehlgeschlagen (${xhr.status}). ${xhr.responseText.slice(0,200)}`));
+      xhr.onerror=()=>reject(new Error('Netzwerkfehler beim Datei-Upload.'));
+      const form=new FormData();form.append('cacheControl','3600');form.append('',file);
+      xhr.send(form);
+    });
+  }
+
   async function uploadPortalFile(event: FormEvent) {
     event.preventDefault();
     if (fileUploading) return;
-    if (!activeWorkspaceId || !fileDraft.file) {
-      setNotice('Bitte zuerst eine Datei auswählen.');
-      return;
-    }
-    setFileUploading(true);
-    setFileUploadPercent(0);
-    setFileUploadStage('Upload vorbereiten');
-    let stage = 'Vorbereitung';
+    if (!activeWorkspaceId || !fileDraft.files.length || fileDraft.files.some((file)=>file.size===0)) {setNotice('Bitte vollständig geladene Dateien auswählen.');return;}
+    setFileUploading(true);setFileUploadDone(false);setFileUploadPercent(0);setFileUploadBytes(0);
+    let stage='Vorbereitung';
+    const totalBytes=fileDraft.files.reduce((sum,file)=>sum+file.size,0);
+    let completedBytes=0;
+    let completed=0;
     try {
-      const common = {
-        workspaceId: activeWorkspaceId,
-        customerId: fileDraft.customerId,
-        departmentId:fileDraft.departmentId || null,
-        projectId: fileDraft.projectId || null,
-        title: fileDraft.title || fileDraft.file.name,
-        filename: fileDraft.file.name,
-        mimeType: fileDraft.file.type || 'application/octet-stream',
-        bytes: fileDraft.file.size,
-        kind: fileDraft.kind,
-      };
-      const prepared = await requestJson<{ bucket:string; storagePath:string; token?:string }>('/api/hive/files', {
-        method:'POST',
-        body:JSON.stringify({ action:'prepare_upload', ...common }),
-      });
-
-      if (prepared.bucket === 'vercel-blob') {
-        const { upload } = await import('@vercel/blob/client');
-        stage = 'Lokale Datei lesen';
-        setFileUploadStage('Video wird lokal vorbereitet');
-        try {
-          const first = await fileDraft.file.slice(0, 1).arrayBuffer();
-          const last = await fileDraft.file.slice(-1).arrayBuffer();
-          if (first.byteLength !== 1 || last.byteLength !== 1) throw new Error('Datei ist nicht vollständig lokal verfügbar.');
-        } catch {
-          throw new Error('Die Datei konnte nicht gelesen werden. Lade sie im Finder zuerst vollständig aus iCloud Drive herunter und wähle sie danach erneut aus.');
-        }
-        stage = 'Video übertragen';
-        setFileUploadStage('Video wird hochgeladen');
-        await upload(prepared.storagePath, fileDraft.file, {
-          access:'private', multipart:true, contentType:common.mimeType,
-          handleUploadUrl:'/api/hive/files/blob-upload',
-          clientPayload:JSON.stringify({ workspaceId:common.workspaceId, customerId:common.customerId }),
-          onUploadProgress:({ percentage }) => setFileUploadPercent(Math.min(99, Math.round(percentage))),
+      for(const file of fileDraft.files) {
+        const number=completed+1;
+        stage=`Datei ${number} von ${fileDraft.files.length}`;
+        setFileUploadStage(`${stage}: ${file.name} wird vorbereitet`);
+        const common={
+          workspaceId:activeWorkspaceId,customerId:fileDraft.customerId,
+          departmentId:fileDraft.departmentId || null, projectId:fileDraft.projectId || null,
+          title:fileDraft.files.length===1 ? (fileDraft.title || file.name) : file.name,
+          filename:file.name,mimeType:file.type || 'application/octet-stream',bytes:file.size,kind:fileDraft.kind,
+        };
+        const previewPromise=fileDraft.kind==='video' ? createVideoCover(file) : Promise.resolve(null);
+        const prepared=await requestJson<{bucket:string;storagePath:string;token?:string;signedUrl?:string}>('/api/hive/files',{
+          method:'POST',body:JSON.stringify({action:'prepare_upload',...common}),
         });
-      } else {
-        stage = 'Datei übertragen';
-        setFileUploadStage('Datei wird hochgeladen');
-        const supabase = createPublicSupabaseBrowserClient();
-        const { error: uploadError } = await supabase.storage
-          .from(prepared.bucket)
-          .uploadToSignedUrl(prepared.storagePath, prepared.token!, fileDraft.file);
-        if (uploadError) throw uploadError;
+        const progress=(loaded:number)=>{
+          setFileUploadBytes(completedBytes+Math.min(loaded,file.size));
+          setFileUploadPercent(Math.min(95,Math.round(((completedBytes+Math.min(loaded,file.size))/totalBytes)*95)));
+        };
+        setFileUploadStage(`${stage}: ${file.name} wird übertragen`);
+        if(prepared.bucket==='vercel-blob') {
+          try {
+            const first=await file.slice(0,1).arrayBuffer();const last=await file.slice(-1).arrayBuffer();
+            if(first.byteLength!==1 || last.byteLength!==1)throw new Error();
+          } catch {throw new Error('Lade die Datei zuerst vollständig aus iCloud Drive herunter und wähle sie erneut aus.');}
+          const {upload}=await import('@vercel/blob/client');
+          await upload(prepared.storagePath,file,{
+            access:'private',multipart:true,contentType:common.mimeType,
+            handleUploadUrl:'/api/hive/files/blob-upload',
+            clientPayload:JSON.stringify({workspaceId:common.workspaceId,customerId:common.customerId}),
+            onUploadProgress:({loaded})=>progress(loaded),
+          });
+        } else {
+          if(!prepared.signedUrl)throw new Error('Upload-Link fehlt.');
+          await uploadSignedFile(prepared.signedUrl,file,progress);
+        }
+        completedBytes+=file.size;setFileUploadBytes(completedBytes);
+        setFileUploadStage(`${stage}: Datei wird geprüft und registriert`);
+        const result=await requestJson<{file:{id:string}}>('/api/hive/files',{
+          method:'POST',body:JSON.stringify({action:'complete_upload',storagePath:prepared.storagePath,...common}),
+        });
+        const cover=await previewPromise;
+        if(cover) {
+          setFileUploadStage(`${stage}: Vorschaubild wird erstellt`);
+          const body=new FormData();body.append('image',cover,'cover.webp');
+          const response=await fetch(`/api/hive/files/${result.file.id}/preview`,{method:'POST',body});
+          if(!response.ok)setNotice('Video hochgeladen. Das automatische Cover ist fehlgeschlagen; du kannst es in der Dateiliste hinzufügen.');
+        } else if(fileDraft.kind==='image' || (fileDraft.kind==='gallery' && file.type.startsWith('image/'))) {
+          setFileUploadStage(`${stage}: schnelle Fotovorschau wird erstellt`);
+          const response=await fetch(`/api/hive/files/${result.file.id}/preview`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'generate'})});
+          if(!response.ok)setNotice('Foto hochgeladen. Die schnelle Vorschau konnte nicht erstellt werden; sie kann später ergänzt werden.');
+        }
+        completed++;
+        setFileUploadPercent(Math.round((completed/fileDraft.files.length)*100));
       }
-
-      stage = 'Datei registrieren';
-      setFileUploadStage('Upload wird abgeschlossen');
-      await requestJson('/api/hive/files', {
-        method:'POST',
-        body:JSON.stringify({ action:'complete_upload', storagePath:prepared.storagePath, ...common }),
-      });
-      setFileOpen(false);
-      setFileUploadPercent(100);
-      setFileDraft({ customerId:'', departmentId:'', projectId:'', title:'', kind:'document', file:null });
-      setSuccess('Datei hochgeladen. Sie ist noch nicht im Kundenportal veröffentlicht.');
+      setFileUploadPercent(100);setFileUploadStage(`${completed} ${completed===1?'Datei':'Dateien'} bereit zur Vorschau und Veröffentlichung`);
+      setFileUploadDone(true);
+      setSuccess('Upload abgeschlossen. Die Dateien bleiben Entwürfe, bis du sie veröffentlichst.');
       await loadWorkspaceData(activeWorkspaceId);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Datei konnte nicht hochgeladen werden.';
-      setNotice(`${stage}: ${message}`);
-    } finally {
-      setFileUploading(false);
-      setFileUploadStage('');
-    }
+    } catch(error) {
+      const message=error instanceof Error ? error.message : 'Upload fehlgeschlagen.';
+      setNotice(`${stage}: ${message}${completed ? ` ${completed} Datei(en) wurden bereits gespeichert.` : ''}`);
+      setFileUploadStage('Upload unterbrochen');
+    } finally {setFileUploading(false);}
+  }
+
+  async function uploadFilePreview(file:PortalFile, image:File) {
+    if(filePreviewUploadBusy) return;
+    setFilePreviewUploadBusy(true);setFilePreviewUploadId(file.id);
+    try {
+      const body=new FormData();body.append('image',image);
+      const response=await fetch(`/api/hive/files/${file.id}/preview`,{method:'POST',body});
+      if(!response.ok){const result=await response.json();throw new Error(result.error || 'Cover konnte nicht hochgeladen werden.');}
+      setSuccess('Vorschaubild gespeichert.');
+      if(activeWorkspaceId)await loadWorkspaceData(activeWorkspaceId);
+    } catch(error){setNotice(error instanceof Error ? error.message : 'Cover konnte nicht gespeichert werden.');}
+    finally {setFilePreviewUploadBusy(false);setFilePreviewUploadId('');}
   }
 
   async function downloadPortalFile(file: PortalFile) {
@@ -1648,7 +1722,6 @@ export default function StudioPage() {
         body:JSON.stringify({
           workspaceId:activeWorkspaceId,
           published:!file.published_at,
-          downloadEnabled:true,
           notifyCustomer,
         }),
       });
@@ -1664,12 +1737,29 @@ export default function StudioPage() {
     } finally { setFileActionBusy(false); }
   }
 
+  async function publishProjectFiles() {
+    if(!activeWorkspaceId || !publishBatch?.length || fileActionBusy)return;
+    setFileActionBusy(true);
+    try {
+      const result=await requestJson<{published:number;notification?:{emailSent:number;recipients:number;error?:string}}>('/api/hive/files/publish-batch',{
+        method:'POST',body:JSON.stringify({workspaceId:activeWorkspaceId,fileIds:publishBatch.map((file)=>file.id),notifyCustomer:notifyOnPublish}),
+      });
+      setPublishBatch(null);
+      if(!notifyOnPublish)setSuccess(`${result.published} Dateien veröffentlicht. Keine E-Mail versendet.`);
+      else if(result.notification?.error)setNotice(`${result.published} Dateien veröffentlicht, aber E-Mail nicht versendet: ${result.notification.error}`);
+      else if(!result.notification?.recipients)setNotice(`${result.published} Dateien veröffentlicht. Keine aktiven E-Mail-Empfänger.`);
+      else setSuccess(`${result.published} Dateien veröffentlicht. Eine Benachrichtigung an ${result.notification.emailSent} Empfänger versendet.`);
+      await loadWorkspaceData(activeWorkspaceId);
+    } catch(error){setNotice(error instanceof Error ? error.message : 'Dateien konnten nicht veröffentlicht werden.');}
+    finally{setFileActionBusy(false);}
+  }
+
   async function saveFileEdit(event: FormEvent) {
     event.preventDefault();
     if (!activeWorkspaceId || !fileEdit || fileActionBusy) return;
     setFileActionBusy(true);
     try {
-      await requestJson(`/api/hive/files/${fileEdit.id}`, { method:'PATCH', body:JSON.stringify({ workspaceId:activeWorkspaceId, title:fileEditTitle, filename:fileEditName }) });
+      await requestJson(`/api/hive/files/${fileEdit.id}`, { method:'PATCH', body:JSON.stringify({ workspaceId:activeWorkspaceId, title:fileEditTitle, filename:fileEditName, downloadEnabled:fileEditDownload }) });
       setFileEdit(null);
       setSuccess('Dateiname und Titel gespeichert.');
       await loadWorkspaceData(activeWorkspaceId);
@@ -1989,6 +2079,7 @@ export default function StudioPage() {
             <span className="hive-status" data-state={project.status}>{stateLabel[project.status] || project.status}</span><strong className="hive-table-amount">{money(project.budget_rappen)}</strong>
             <div className="hive-record-actions">
             <button onClick={() => void loadProjectWorkspace(project.id)}>Projekt öffnen <ArrowUpRight size={14}/></button>
+            <button onClick={() => {setPortalCustomerId(project.customer_id);setPortalProjectId(project.id);setTab('portal');setPortalMobileView('files');}}>Portal <ArrowUpRight size={14}/></button>
             <button aria-label={`Projekt ${project.title} bearbeiten`} onClick={() => void openProject(project)}><Pencil size={15}/></button>
             <button aria-label="Projekt löschen" onClick={() => void deleteProject(project)}><Trash2 size={16}/></button>
             </div>
@@ -2084,7 +2175,12 @@ export default function StudioPage() {
 
           <div className="hsv-intro" style={{ marginBottom: 18 }}>
             <span className="hsv-big-logo"><ShieldCheck size={26}/></span>
-            <div><span>KUNDENPORTAL</span><h2>Zugänge & Freigaben</h2><p>Einladungen, Portal-Mitglieder, Dateien, Reviews und Kundenanfragen laufen pro Business und Department. {activeWorkspace?.slug.startsWith('hive-dev-') ? 'Im Dev-Modus wird keine Einladung per E-Mail versendet.' : 'Portal-Einladungen werden per E-Mail an die hinterlegte Kontaktadresse verschickt.'}</p></div>
+            <div><span>KUNDENPORTAL</span><h2>Kunden & Projekte</h2><p>Wähle einen Kunden und ein Projekt. Uploads bleiben zunächst Entwürfe und werden nach der Vorschau separat veröffentlicht.</p></div>
+          </div>
+          <div className="hive-portal-scopes" aria-label="Kundenportale">
+            <div className="hive-portal-scopes-label">KUNDE AUSWÄHLEN</div>
+            <div className="hive-portal-scope-list">{customers.map((customer)=><button key={customer.id} type="button" aria-pressed={(portalCustomerId || customers[0]?.id)===customer.id} onClick={()=>{setPortalCustomerId(customer.id);setPortalProjectId('');}}><span>{customerName(customer).charAt(0).toUpperCase()}</span><strong>{customerName(customer)}</strong><small>{portal.files.filter((file)=>file.customer_id===customer.id).length} Dateien</small></button>)}</div>
+            {!!customers.length && <><div className="hive-portal-scopes-label">PROJEKT</div><div className="hive-portal-project-list"><button type="button" aria-pressed={!portalProjectId} onClick={()=>setPortalProjectId('')}>Alle Projekte</button>{projects.filter((project)=>project.customer_id===(portalCustomerId || customers[0]?.id)).map((project)=><button type="button" key={project.id} aria-pressed={portalProjectId===project.id} onClick={()=>setPortalProjectId(project.id)}>{project.title}</button>)}</div></>}
           </div>
           <div className="hive-mobile-subtabs" role="tablist" aria-label="Portal-Bereiche">
             {canAdmin && <button role="tab" aria-selected={portalMobileView==='access'} onClick={() => setPortalMobileView('access')}>Zugänge</button>}
@@ -2127,17 +2223,21 @@ export default function StudioPage() {
 
           <section className="hive-portal-section" data-mobile-active={portalMobileView==='files'}>
           <div className="hsv-rowtop" style={{ marginTop: 24 }}>
-            <strong>Dateien</strong>
-            <button className="hsv-primary" disabled={!customers.length} onClick={() => void openPortalFile()}><Plus size={15}/> Datei hochladen</button>
+            <strong>{portalProjectId ? projects.find((project)=>project.id===portalProjectId)?.title || 'Projektdateien' : `${customerName(customers.find((customer)=>customer.id===(portalCustomerId || customers[0]?.id)))} · Dateien`}</strong>
+            <div className="hive-row-actions">
+              {portalProjectId && portal.files.filter((file)=>file.project_id===portalProjectId && !file.published_at).length>1 && <button className="hsv-outline" onClick={()=>{setPublishBatch(portal.files.filter((file)=>file.project_id===portalProjectId && !file.published_at));setNotifyOnPublish(true);}}>Alle Entwürfe veröffentlichen</button>}
+              <button className="hsv-primary" disabled={!customers.length} onClick={() => void openPortalFile(portalCustomerId || customers[0]?.id,portalProjectId)}><Plus size={15}/> Medien hinzufügen</button>
+            </div>
           </div>
-          <div className="hsv-table">{portal.files.length ? portal.files.map((file) => <div key={file.id}>
+          <div className="hsv-table">{portal.files.filter((file)=>file.customer_id===(portalCustomerId || customers[0]?.id) && (!portalProjectId || file.project_id===portalProjectId)).length ? portal.files.filter((file)=>file.customer_id===(portalCustomerId || customers[0]?.id) && (!portalProjectId || file.project_id===portalProjectId)).map((file) => <div key={file.id}>
             <span className="hsv-letter"><FileText size={16}/></span>
             <span className="hsv-grow"><strong>{file.title}</strong><small>{file.original_filename} · {file.kind} · {file.published_at ? 'veröffentlicht' : 'Entwurf'}{file.bytes ? ` · ${(file.bytes / 1024 / 1024).toFixed(1)} MB` : ''}</small></span>
             <button onClick={() => void downloadPortalFile(file)}>Download</button>
-            <button onClick={() => { setFileEdit(file); setFileEditTitle(file.title); setFileEditName(file.original_filename); }}>Umbenennen</button>
+            <button onClick={() => { setFileEdit(file); setFileEditTitle(file.title); setFileEditName(file.original_filename); setFileEditDownload(file.download_enabled); }}>Einstellungen</button>
+            {(file.kind==='video' || file.kind==='image') && <label className="hive-portal-cover-action">{filePreviewUploadBusy && filePreviewUploadId===file.id ? 'Cover lädt …' : file.preview_blob_path ? 'Cover ändern' : 'Cover hinzufügen'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={filePreviewUploadBusy} onChange={(event)=>{const selected=event.target.files?.[0];if(selected)void uploadFilePreview(file,selected);event.target.value='';}}/></label>}
             <button disabled={fileActionBusy} onClick={() => { if (file.published_at) void togglePortalFile(file); else { setNotifyOnPublish(true); setPublishFile(file); } }}>{file.published_at ? 'Zurückziehen' : 'Veröffentlichen'}</button>
             <button aria-label="Datei löschen" onClick={() => void deletePortalFile(file)}><Trash2 size={16}/></button>
-          </div>) : <p className="hsv-empty">Keine Portal-Dateien.</p>}</div>
+          </div>) : <p className="hsv-empty">Hier sind noch keine Dateien. Öffne das Projekt und füge Medien hinzu.</p>}</div>
           </section>
 
           <section className="hive-portal-section" data-mobile-active={portalMobileView==='activity'}>
@@ -2297,7 +2397,7 @@ export default function StudioPage() {
         {canViewFinance && <button type="button" disabled={!customers.length} onClick={() => { setQuickCreateOpen(false); openNewOffer(); }}>
           <span><FileText size={19}/></span><div><strong>Offerte</strong><small>Angebot für einen Kunden</small></div><ArrowRight size={15}/>
         </button>}
-        <button type="button" disabled={!customers.length} onClick={() => { setQuickCreateOpen(false); void openPortalFile(); }}>
+        <button type="button" disabled={!customers.length} onClick={() => { setQuickCreateOpen(false); setTab('portal'); setPortalMobileView('files'); }}>
           <span><Package size={19}/></span><div><strong>Datei</strong><small>Zum Kundenportal hochladen</small></div><ArrowRight size={15}/>
         </button>
       </div>
@@ -2362,6 +2462,7 @@ export default function StudioPage() {
       <form onSubmit={saveFileEdit}>
         <label>Titel im Kundenportal<input required maxLength={200} value={fileEditTitle} onChange={(e) => setFileEditTitle(e.target.value)}/></label>
         <label>Dateiname mit Endung<input required maxLength={240} value={fileEditName} onChange={(e) => setFileEditName(e.target.value)}/></label>
+        <label style={{display:'flex',alignItems:'center',gap:12}}><input type="checkbox" checked={fileEditDownload} onChange={(e)=>setFileEditDownload(e.target.checked)}/> Download-Button im Portal anzeigen</label>
         <p className="hsv-warning">Die Dateiendung bleibt erhalten, damit das Medium weiterhin korrekt geöffnet wird.</p>
         <button className="hsv-primary" disabled={fileActionBusy} type="submit">{fileActionBusy ? 'Speichern …' : 'Speichern'} <Check size={15}/></button>
       </form>
@@ -2374,13 +2475,16 @@ export default function StudioPage() {
       <button className="hsv-primary" disabled={fileActionBusy} onClick={() => void togglePortalFile(publishFile,notifyOnPublish)}>{fileActionBusy ? 'Veröffentlichen …' : 'Jetzt veröffentlichen'} <Check size={15}/></button>
     </Modal>}
 
-    {fileOpen && <Modal title="Datei hochladen" onClose={() => { if (!fileUploading) setFileOpen(false); }}>
+    {publishBatch && <Modal title="Projektdateien veröffentlichen" onClose={()=>{if(!fileActionBusy)setPublishBatch(null);}}>
+      <p><strong>{publishBatch.length} Dateien</strong> werden gleichzeitig im geschützten Projektportal sichtbar.</p>
+      <label style={{display:'flex',alignItems:'center',gap:12,margin:'18px 0'}}><input type="checkbox" checked={notifyOnPublish} onChange={(event)=>setNotifyOnPublish(event.target.checked)}/> Eine E-Mail an die Kunden senden</label>
+      <p className="hsv-warning">Der Kunde erhält eine gemeinsame Nachricht mit dem Projektlink und einer kurzen Zusammenfassung.</p>
+      <button className="hsv-primary" disabled={fileActionBusy} onClick={()=>void publishProjectFiles()}>{fileActionBusy ? 'Veröffentlichen …' : 'Jetzt gemeinsam veröffentlichen'} <Check size={15}/></button>
+    </Modal>}
+
+    {fileOpen && <Modal title={fileUploadDone ? 'Upload abgeschlossen' : 'Medien hinzufügen'} onClose={() => { if (!fileUploading) setFileOpen(false); }}>
       <form onSubmit={uploadPortalFile}>
-        <label>Kunde<select required value={fileDraft.customerId} onChange={async (e) => {
-          const customerId=e.target.value;
-          const items=await loadScopeDepartments(customerId);
-          setFileDraft((current) => ({ ...current, customerId, departmentId:preferredDepartmentId(items), projectId:'' }));
-        }}>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customerName(customer)}</option>)}</select></label>
+        <p className="hsv-warning"><strong>{customerName(customers.find((customer)=>customer.id===fileDraft.customerId))}</strong>{fileDraft.projectId ? ` · ${projects.find((project)=>project.id===fileDraft.projectId)?.title || ''}` : ' · Alle Projekte'}</p>
         <label>Abteilung<select required disabled={Boolean(fileDraft.projectId)} value={fileDraft.departmentId} onChange={(e) => setFileDraft({ ...fileDraft, departmentId:e.target.value })}>{scopeDepartments.map((department) => <option key={department.id} value={department.id}>{department.name}{department.is_default ? ' · Standard' : ''}</option>)}</select></label>
         <label>Projekt<select value={fileDraft.projectId} onChange={(e) => {
           const projectId=e.target.value;
@@ -2389,15 +2493,16 @@ export default function StudioPage() {
         }}><option value="">Kein Projekt</option>{projects.filter((project) => project.customer_id === fileDraft.customerId).map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
         <label>Titel<input value={fileDraft.title} onChange={(e) => setFileDraft({ ...fileDraft, title:e.target.value })} placeholder="z.B. Final Photos"/></label>
         <label>Typ<select value={fileDraft.kind} onChange={(e) => setFileDraft({ ...fileDraft, kind:e.target.value as typeof fileDraft.kind })}><option value="document">Dokument</option><option value="image">Bild</option><option value="video">Video</option><option value="gallery">Galerie</option><option value="offer">Offerte</option></select></label>
-        <label><span className="hive-field-label"><Paperclip size={14} aria-hidden="true"/> Datei</span><input required disabled={fileUploading} type="file" onChange={(e) => setFileDraft({ ...fileDraft, file:e.target.files?.[0] || null })}/></label>
-        <p className="hsv-warning">Videos bis 5 GB. Nach dem Upload bleibt die Datei zuerst unveröffentlicht.</p>
-        {fileUploading && <div className="hive-file-progress" role="status" aria-live="polite">
+        <label><span className="hive-field-label"><Paperclip size={14} aria-hidden="true"/> {fileDraft.kind==='image' ? 'Fotos auswählen' : 'Datei auswählen'}</span><input required multiple={fileDraft.kind==='image' || fileDraft.kind==='gallery'} disabled={fileUploading || fileUploadDone} type="file" accept={fileDraft.kind==='image' ? 'image/*' : fileDraft.kind==='video' ? 'video/*' : undefined} onChange={(e) => setFileDraft({ ...fileDraft, files:Array.from(e.target.files || []) })}/></label>
+        {fileDraft.files.length>1 && <p className="hsv-warning">{fileDraft.files.length} Dateien ausgewählt · die Namen bleiben pro Foto erhalten.</p>}
+        <p className="hsv-warning">Nach dem Hochladen bleiben alle Medien Entwürfe. Du prüfst Cover, Titel und Downloads vor der Veröffentlichung.</p>
+        {(fileUploading || fileUploadDone || fileUploadStage==='Upload unterbrochen') && <div className="hive-file-progress" role="status" aria-live="polite">
           <div className="hive-file-progress-label"><span className="hive-file-spinner" aria-hidden="true"/>{fileUploadStage}</div>
           <strong>{fileUploadPercent}%</strong>
           <progress value={fileUploadPercent} max={100} aria-label="Upload-Fortschritt"/>
-          <small>Bitte diesen Tab offen lassen.</small>
+          <small>{fileUploadDone ? 'Jetzt kannst du die Dateien in der Projektliste bearbeiten und einzeln freigeben.' : `${(fileUploadBytes/1024/1024).toFixed(1)} von ${(fileDraft.files.reduce((sum,file)=>sum+file.size,0)/1024/1024).toFixed(1)} MB übertragen · Bitte diesen Tab offen lassen.`}</small>
         </div>}
-        <button className="hsv-primary" type="submit" disabled={fileUploading}>{fileUploading ? 'Wird hochgeladen …' : 'Hochladen'} {!fileUploading && <Check size={15}/>}</button>
+        {fileUploadDone ? <button type="button" className="hsv-primary" onClick={()=>setFileOpen(false)}>Dateien ansehen <ArrowUpRight size={15}/></button> : <button className="hsv-primary" type="submit" disabled={fileUploading}>{fileUploading ? 'Wird hochgeladen …' : 'Als Entwurf hochladen'} {!fileUploading && <Check size={15}/>}</button>}
       </form>
     </Modal>}
 
@@ -2422,6 +2527,7 @@ export default function StudioPage() {
           <button className="hsv-icon" onClick={() => setProjectWorkspaceOpen(false)} aria-label="Schliessen"><X size={18}/></button>
         </div>
         <div className="hsv-paper" style={{ maxWidth: 1050 }}>
+          <button type="button" className="hsv-primary" onClick={()=>{const project=projects.find((item)=>item.id===projectWorkspace.project.id);if(!project)return;setPortalCustomerId(project.customer_id);setPortalProjectId(project.id);setProjectWorkspaceOpen(false);setPortalMobileView('files');setTab('portal');}}>Projektportal öffnen <ArrowUpRight size={14}/></button>
           <div className="hsv-cards" style={{ gridTemplateColumns:'repeat(3,minmax(0,1fr))' }}>
             <button type="button"><span>TASKS</span><strong>{projectWorkspace.tasks.length.toString().padStart(2,'0')}</strong><small>{projectWorkspace.tasks.filter((task) => task.status === 'done').length} erledigt</small></button>
             <button type="button"><span>DELIVERABLES</span><strong>{projectWorkspace.deliverables.length.toString().padStart(2,'0')}</strong><small>{projectWorkspace.deliverables.filter((item) => item.status === 'delivered').length} geliefert</small></button>
@@ -2546,6 +2652,7 @@ export default function StudioPage() {
               <p>{[customerWorkspace.customer.email,customerWorkspace.customer.phone,[customerWorkspace.customer.postal_code,customerWorkspace.customer.city].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || 'Keine Kontaktdaten'}</p>
             </div>
           </div>
+          <button className="hsv-primary" type="button" onClick={()=>{setPortalCustomerId(customerWorkspace.customer.id);setPortalProjectId('');setCustomerWorkspaceOpen(false);setPortalMobileView('files');setTab('portal');}}>Kundenportal öffnen <ArrowUpRight size={14}/></button>
 
           <div className="hive-detail-tabs" role="tablist" aria-label="Kundenakte Bereiche" onKeyDown={event=>{
             const keys=['ArrowRight','ArrowLeft','Home','End'];
