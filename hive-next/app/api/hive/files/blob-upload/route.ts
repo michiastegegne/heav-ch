@@ -20,7 +20,6 @@ export async function POST(request: Request) {
         return { allowedContentTypes: ['video/mp4', 'video/quicktime', 'video/webm', 'application/octet-stream'],
           maximumSizeInBytes: 5_000_000_000, addRandomSuffix: false };
       },
-      onUploadCompleted: async () => {},
     });
     return Response.json(result);
   } catch (error) {

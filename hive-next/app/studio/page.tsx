@@ -301,6 +301,9 @@ export default function StudioPage() {
   const [sendPreparing, setSendPreparing] = useState('');
   const [sendConfirmationBusy, setSendConfirmationBusy] = useState(false);
   const [fileOpen, setFileOpen] = useState(false);
+  const [fileUploading, setFileUploading] = useState(false);
+  const [fileUploadPercent, setFileUploadPercent] = useState(0);
+  const [fileUploadStage, setFileUploadStage] = useState('');
   const [fileDraft, setFileDraft] = useState<{ customerId:string; departmentId:string; projectId:string; title:string; kind:'image'|'video'|'gallery'|'offer'|'document'; file:File|null }>({
     customerId:'', departmentId:'', projectId:'', title:'', kind:'document', file:null,
   });
@@ -1546,10 +1549,15 @@ export default function StudioPage() {
 
   async function uploadPortalFile(event: FormEvent) {
     event.preventDefault();
+    if (fileUploading) return;
     if (!activeWorkspaceId || !fileDraft.file) {
       setNotice('Bitte zuerst eine Datei auswählen.');
       return;
     }
+    setFileUploading(true);
+    setFileUploadPercent(0);
+    setFileUploadStage('Upload vorbereiten');
+    let stage = 'Vorbereitung';
     try {
       const common = {
         workspaceId: activeWorkspaceId,
@@ -1569,12 +1577,26 @@ export default function StudioPage() {
 
       if (prepared.bucket === 'vercel-blob') {
         const { upload } = await import('@vercel/blob/client');
+        stage = 'Lokale Datei lesen';
+        setFileUploadStage('Video wird lokal vorbereitet');
+        try {
+          const first = await fileDraft.file.slice(0, 1).arrayBuffer();
+          const last = await fileDraft.file.slice(-1).arrayBuffer();
+          if (first.byteLength !== 1 || last.byteLength !== 1) throw new Error('Datei ist nicht vollständig lokal verfügbar.');
+        } catch {
+          throw new Error('Die Datei konnte nicht gelesen werden. Lade sie im Finder zuerst vollständig aus iCloud Drive herunter und wähle sie danach erneut aus.');
+        }
+        stage = 'Video übertragen';
+        setFileUploadStage('Video wird hochgeladen');
         await upload(prepared.storagePath, fileDraft.file, {
           access:'private', multipart:true, contentType:common.mimeType,
           handleUploadUrl:'/api/hive/files/blob-upload',
           clientPayload:JSON.stringify({ workspaceId:common.workspaceId, customerId:common.customerId }),
+          onUploadProgress:({ percentage }) => setFileUploadPercent(Math.min(99, Math.round(percentage))),
         });
       } else {
+        stage = 'Datei übertragen';
+        setFileUploadStage('Datei wird hochgeladen');
         const supabase = createPublicSupabaseBrowserClient();
         const { error: uploadError } = await supabase.storage
           .from(prepared.bucket)
@@ -1582,16 +1604,23 @@ export default function StudioPage() {
         if (uploadError) throw uploadError;
       }
 
+      stage = 'Datei registrieren';
+      setFileUploadStage('Upload wird abgeschlossen');
       await requestJson('/api/hive/files', {
         method:'POST',
         body:JSON.stringify({ action:'complete_upload', storagePath:prepared.storagePath, ...common }),
       });
       setFileOpen(false);
+      setFileUploadPercent(100);
       setFileDraft({ customerId:'', departmentId:'', projectId:'', title:'', kind:'document', file:null });
       setSuccess('Datei hochgeladen. Sie ist noch nicht im Kundenportal veröffentlicht.');
       await loadWorkspaceData(activeWorkspaceId);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Datei konnte nicht hochgeladen werden.');
+      const message = error instanceof Error ? error.message : 'Datei konnte nicht hochgeladen werden.';
+      setNotice(`${stage}: ${message}`);
+    } finally {
+      setFileUploading(false);
+      setFileUploadStage('');
     }
   }
 
@@ -2302,7 +2331,7 @@ export default function StudioPage() {
       </form>
     </Modal>}
 
-    {fileOpen && <Modal title="Datei hochladen" onClose={() => setFileOpen(false)}>
+    {fileOpen && <Modal title="Datei hochladen" onClose={() => { if (!fileUploading) setFileOpen(false); }}>
       <form onSubmit={uploadPortalFile}>
         <label>Kunde<select required value={fileDraft.customerId} onChange={async (e) => {
           const customerId=e.target.value;
@@ -2317,9 +2346,15 @@ export default function StudioPage() {
         }}><option value="">Kein Projekt</option>{projects.filter((project) => project.customer_id === fileDraft.customerId).map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
         <label>Titel<input value={fileDraft.title} onChange={(e) => setFileDraft({ ...fileDraft, title:e.target.value })} placeholder="z.B. Final Photos"/></label>
         <label>Typ<select value={fileDraft.kind} onChange={(e) => setFileDraft({ ...fileDraft, kind:e.target.value as typeof fileDraft.kind })}><option value="document">Dokument</option><option value="image">Bild</option><option value="video">Video</option><option value="gallery">Galerie</option><option value="offer">Offerte</option></select></label>
-        <label><span className="hive-field-label"><Paperclip size={14} aria-hidden="true"/> Datei</span><input required type="file" onChange={(e) => setFileDraft({ ...fileDraft, file:e.target.files?.[0] || null })}/></label>
+        <label><span className="hive-field-label"><Paperclip size={14} aria-hidden="true"/> Datei</span><input required disabled={fileUploading} type="file" onChange={(e) => setFileDraft({ ...fileDraft, file:e.target.files?.[0] || null })}/></label>
         <p className="hsv-warning">Videos bis 5 GB. Nach dem Upload bleibt die Datei zuerst unveröffentlicht.</p>
-        <button className="hsv-primary" type="submit">Hochladen <Check size={15}/></button>
+        {fileUploading && <div className="hive-file-progress" role="status" aria-live="polite">
+          <div className="hive-file-progress-label"><span className="hive-file-spinner" aria-hidden="true"/>{fileUploadStage}</div>
+          <strong>{fileUploadPercent}%</strong>
+          <progress value={fileUploadPercent} max={100} aria-label="Upload-Fortschritt"/>
+          <small>Bitte diesen Tab offen lassen.</small>
+        </div>}
+        <button className="hsv-primary" type="submit" disabled={fileUploading}>{fileUploading ? 'Wird hochgeladen …' : 'Hochladen'} {!fileUploading && <Check size={15}/>}</button>
       </form>
     </Modal>}
 
