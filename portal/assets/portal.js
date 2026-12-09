@@ -431,6 +431,7 @@ function updateGalleryShare(share){
   galleryShareId=share.shareId||null;
   const link=galleryShareId?`https://os.michiastegegne.com/gallery/${galleryShareId}`:'';
   document.querySelector('#gallery-share-link').value=link;
+  document.querySelector('#gallery-share-open').href=link;
   document.querySelector('#gallery-share-actions').hidden=!share.enabled;
   document.querySelector('#gallery-share-state').textContent=share.enabled?'Link aktiv. Das Passwort wird zum Öffnen benötigt.':'Noch kein Galerielink aktiv.';
 }
@@ -451,7 +452,6 @@ galleryForm.addEventListener('submit',async event=>{
   catch(error){document.querySelector('#gallery-share-error').textContent=error.message;}
   finally{submit.disabled=false;}
 });
-document.querySelector('#gallery-share-open').addEventListener('click',()=>{if(galleryShareId)window.open(`https://os.michiastegegne.com/gallery/${galleryShareId}`,'_blank','noopener');});
 document.querySelector('#gallery-share-copy').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText(document.querySelector('#gallery-share-link').value);document.querySelector('#gallery-share-state').textContent='Link kopiert. Teile das Passwort separat.';}
   catch{document.querySelector('#gallery-share-error').textContent='Kopieren nicht möglich. Markiere den Link und kopiere ihn manuell.';}
