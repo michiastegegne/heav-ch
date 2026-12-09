@@ -19,6 +19,13 @@ const projectsEl = document.querySelector("#portal-projects");
 const offersEl = document.querySelector("#portal-offers");
 const invoicesEl = document.querySelector("#portal-invoices");
 const filesEl = document.querySelector("#portal-files");
+const mediaEl = document.querySelector("#portal-media");
+const mediaSection = document.querySelector("#media-section");
+const mediaNav = document.querySelector("#media-nav");
+const mediaDialog = document.querySelector("#media-dialog");
+const mediaStage = document.querySelector("#media-stage");
+let activeMedia = [];
+let activeMediaIndex = -1;
 const projectCount = document.querySelector("#project-count");
 const customerSwitcher = document.querySelector("#portal-customer-switcher");
 const customerSelect = document.querySelector("#portal-customer-select");
@@ -95,8 +102,74 @@ function renderOffers(offers) {
     return `<article class="offer-card ${selected ? "is-selected" : ""}" id="offer-${esc(offer.id)}"><div class="offer-card-head"><div><span class="eyebrow">OFF ${esc(offer.offer_number)}</span><h3>${esc(offer.title)}</h3><span class="offer-reference">Gültig bis ${date(offer.valid_until)}</span></div><span class="status ${esc(offer.status)}">${esc(status(offer.status))}</span></div>${offer.notes ? `<p>${esc(offer.notes)}</p>` : ""}<div class="offer-items">${items.map((item) => `<div class="offer-item"><span>${esc(item.description)}<small>${esc(item.quantity)} × ${chf(item.unit_price_rappen)}</small></span><strong>${chf(Math.round(Number(item.quantity) * Number(item.unit_price_rappen)))}</strong></div>`).join("")}</div><div class="offer-total"><span>Total inkl. MWST</span><strong>${chf(offer.total_rappen)}</strong></div><p class="offer-legal-copy">${esc(offer.terms)}</p><div class="offer-actions">${isAvailable ? `<button class="primary-button" type="button" data-accept-offer="${esc(offer.id)}">Offerte annehmen <span aria-hidden="true">↗</span></button>` : offer.status === "accepted" ? `<span class="offer-accepted">Verbindlich angenommen am ${dateTime(offer.accepted_at)}</span>` : ""}</div></article>`;
   }).join("") : empty("Aktuell liegt keine Offerte für dieses Kundenkonto vor.");
 }
+function mediaType(file) {
+  const filename = (file.original_filename || "").toLowerCase();
+  if (file.kind === "video" || /\.(mp4|m4v|mov|webm)$/i.test(filename)) return "video";
+  if (file.kind === "image" || /\.(jpe?g|png|webp|avif|gif)$/i.test(filename)) return "image";
+  return "file";
+}
+function renderMedia(files) {
+  const media = files.filter((file) => file.download_enabled && mediaType(file) !== "file");
+  mediaSection.hidden = !media.length;
+  mediaNav.hidden = !media.length;
+  const groups = new Map();
+  for (const file of media) {
+    const project = portalData.projects.find((item) => item.id === file.project_id);
+    const title = project?.title || "Weitere Medien";
+    if (!groups.has(title)) groups.set(title, []);
+    groups.get(title).push(file);
+  }
+  mediaEl.innerHTML = [...groups].map(([title, items]) => `<div class="media-group"><h3>${esc(title)}</h3><div class="media-grid">${items.map((file) => `<article class="media-card"><button class="media-open" type="button" data-media-id="${esc(file.id)}"><span class="media-art">${mediaType(file) === "image" ? `<img data-media-thumbnail="${esc(file.id)}" loading="lazy" alt="${esc(file.title)}"/>` : `<span class="media-play" aria-hidden="true">▶</span>`}</span><span class="media-info"><strong>${esc(file.title)}</strong><small>${mediaType(file) === "video" ? "Film ansehen" : "Foto ansehen"}</small></span></button></article>`).join("")}</div></div>`).join("");
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const image = entry.target;
+      observer.unobserve(image);
+      const file = media.find((item) => item.id === image.dataset.mediaThumbnail);
+      if (file) void mediaUrl(file).then((url) => { if (image.isConnected && portalData.files.includes(file)) image.src = url; }).catch(() => { image.alt = "Vorschau nicht verfügbar"; });
+    }
+  }, { rootMargin:"200px" });
+  mediaEl.querySelectorAll("[data-media-thumbnail]").forEach((image) => observer.observe(image));
+}
 function renderFiles(files) {
-  filesEl.innerHTML = files.length ? files.map((file) => `<article class="file-row"><div><span class="file-kind">${esc(kind(file.kind))}</span><strong>${esc(file.title)}</strong><small>${esc(file.original_filename)}</small></div>${file.download_enabled ? `<button class="download-button" type="button" data-file-id="${esc(file.id)}">Download</button>` : ""}</article>`).join("") : empty("Noch keine Dateien freigegeben. Sobald eine Galerie, Offerte oder Delivery bereitsteht, erscheint sie hier.");
+  const documents = files.filter((file) => mediaType(file) === "file");
+  filesEl.innerHTML = documents.length ? documents.map((file) => `<article class="file-row"><div><span class="file-kind">${esc(kind(file.kind))}</span><strong>${esc(file.title)}</strong><small>${esc(file.original_filename)}</small></div>${file.download_enabled ? `<button class="download-button" type="button" data-file-id="${esc(file.id)}">Download</button>` : ""}</article>`).join("") : empty("Noch keine Dokumente freigegeben.");
+}
+async function mediaUrl(file) {
+  if (file.storage_bucket === "vercel-blob") {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw new Error("Bitte melde dich erneut an.");
+    const response = await fetch(`https://os.michiastegegne.com/api/hive/portal-file/${encodeURIComponent(file.id)}?preview=1`, { headers: { Authorization: `Bearer ${data.session.access_token}` } });
+    if (!response.ok) throw new Error("Medium ist derzeit nicht verfügbar.");
+    return (await response.json()).signedUrl;
+  }
+  const { data, error } = await supabase.storage.from(file.storage_bucket).createSignedUrl(file.storage_path, 3600);
+  if (error || !data) throw new Error("Medium ist derzeit nicht verfügbar.");
+  return data.signedUrl;
+}
+async function showMedia(index) {
+  if (index < 0 || index >= activeMedia.length) return;
+  const file = activeMedia[index];
+  activeMediaIndex = index;
+  mediaStage.replaceChildren();
+  const project = portalData.projects.find((item) => item.id === file.project_id);
+  document.querySelector("#media-dialog-title").textContent = file.title;
+  document.querySelector("#media-dialog-project").textContent = project?.title || "DEINE MEDIEN";
+  document.querySelector("#media-counter").textContent = mediaType(file) === "image" ? `${index + 1} / ${activeMedia.length}` : file.original_filename;
+  document.querySelector("#media-prev").hidden = document.querySelector("#media-next").hidden = mediaType(file) !== "image" || activeMedia.length < 2;
+  const loadingMessage = document.createElement("p"); loadingMessage.textContent = "Medium wird geladen …";
+  mediaStage.append(loadingMessage);
+  if (!mediaDialog.open) mediaDialog.showModal();
+  try {
+    const url = await mediaUrl(file);
+    if (!mediaDialog.open || activeMedia[activeMediaIndex]?.id !== file.id) return;
+    const element = document.createElement(mediaType(file) === "video" ? "video" : "img");
+    element.src = url;
+    if (element.tagName === "VIDEO") { element.controls = true; element.playsInline = true; element.preload = "metadata"; }
+    else element.alt = file.title;
+    element.onerror = () => { mediaStage.textContent = "Medium konnte nicht geladen werden."; };
+    mediaStage.replaceChildren(element);
+  } catch (error) { mediaStage.textContent = error.message || "Medium konnte nicht geladen werden."; }
 }
 async function loadCustomerData(membership) {
   const customerId = membership.customer_id;
@@ -104,7 +177,7 @@ async function loadCustomerData(membership) {
   const [projects, invoices, files, offers] = await Promise.all([
     supabase.from("projects").select("id,title,description,status,start_date,due_date").eq("customer_id", customerId).eq("department_id", departmentId).order("created_at", { ascending: false }),
     supabase.from("invoices").select("id,invoice_number,due_date,total_rappen,status").eq("customer_id", customerId).eq("department_id", departmentId).order("issue_date", { ascending: false }),
-    supabase.from("customer_files").select("id,title,original_filename,storage_bucket,storage_path,kind,download_enabled").eq("customer_id", customerId).eq("department_id", departmentId).order("published_at", { ascending: false }),
+    supabase.from("customer_files").select("id,project_id,title,original_filename,storage_bucket,storage_path,kind,download_enabled").eq("customer_id", customerId).eq("department_id", departmentId).order("published_at", { ascending: false }),
     supabase.from("offers").select("id,offer_number,title,valid_until,status,notes,terms,total_rappen,accepted_at,offer_items(id,position,description,quantity,unit_price_rappen)").eq("customer_id", customerId).eq("department_id", departmentId).order("issue_date", { ascending: false }),
   ]);
   [projects, invoices, files, offers].forEach((result) => { if (result.error) throw result.error; });
@@ -116,6 +189,7 @@ function renderCustomerData(data) {
   renderInvoices(data.invoices);
   renderOffers(data.offers);
   renderFiles(data.files);
+  renderMedia(data.files);
   renderNextStep(data.offers, data.invoices, data.files);
   if (reviewCustomer && memberships.length > 1 && activeMembership) reviewCustomer.value = activeMembership.id;
 }
@@ -261,6 +335,21 @@ async function loadPortal() {
       alert(error.message || "Rechnung konnte nicht geladen werden.");
     } finally { button.disabled = false; }
   });
+  mediaEl.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-media-id]");
+    if (!button) return;
+    const file = portalData.files.find((item) => item.id === button.dataset.mediaId);
+    if (!file) return;
+    activeMedia = portalData.files.filter((item) => item.project_id === file.project_id && mediaType(item) === "image" && item.download_enabled);
+    if (mediaType(file) === "video") activeMedia = [file];
+    void showMedia(activeMedia.findIndex((item) => item.id === file.id));
+  });
+  document.querySelector("#media-close").addEventListener("click", () => mediaDialog.close());
+  mediaDialog.addEventListener("close", () => { const video = mediaStage.querySelector("video"); if (video) { video.pause(); video.removeAttribute("src"); video.load(); } mediaStage.replaceChildren(); activeMediaIndex = -1; });
+  document.querySelector("#media-prev").addEventListener("click", () => void showMedia((activeMediaIndex - 1 + activeMedia.length) % activeMedia.length));
+  document.querySelector("#media-next").addEventListener("click", () => void showMedia((activeMediaIndex + 1) % activeMedia.length));
+  document.querySelector("#media-download").addEventListener("click", async (event) => { const file = activeMedia[activeMediaIndex]; if (!file) return; event.currentTarget.disabled = true; try { await downloadFile(file); } catch(error) { alert(error.message || "Download fehlgeschlagen."); } finally { event.currentTarget.disabled = false; } });
+  mediaDialog.addEventListener("keydown", (event) => { if (event.key === "ArrowRight" && activeMedia.length > 1) void showMedia((activeMediaIndex + 1) % activeMedia.length); if (event.key === "ArrowLeft" && activeMedia.length > 1) void showMedia((activeMediaIndex - 1 + activeMedia.length) % activeMedia.length); });
   filesEl.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-file-id]");
     if (!button) return;
