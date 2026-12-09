@@ -226,6 +226,18 @@ export default function StudioPage() {
   const [portalMobileView, setPortalMobileView] = useState<'access'|'files'|'requests'|'activity'>('files');
   const [portalCustomerId, setPortalCustomerId] = useState('');
   const [portalProjectId, setPortalProjectId] = useState('');
+  useEffect(() => {
+    const restorePortalPath=()=>{
+      const params=new URLSearchParams(window.location.search);
+      if (params.get('view') !== 'portal') return;
+      const customerId=params.get('customer') || '';
+      setPortalCustomerId(customerId);
+      setPortalProjectId(customerId ? params.get('project') || '' : '');
+    };
+    restorePortalPath();
+    window.addEventListener('popstate',restorePortalPath);
+    return ()=>window.removeEventListener('popstate',restorePortalPath);
+  },[]);
   const [settingsMobileView, setSettingsMobileView] = useState<'appearance'|'brand'|'contact'|'billing'|'data'>('appearance');
   const [settings, setSettings] = useState<Settings | null>(null);
   const [activityFeed, setActivityFeed] = useState<UnifiedActivity[]>([]);
@@ -988,6 +1000,31 @@ export default function StudioPage() {
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Projekt-Workspace konnte nicht geladen werden.');
     }
+  }
+
+  function openPortalScope(customerId='',projectId='') {
+    const url=new URL(window.location.href);
+    const alreadyInPortal=url.searchParams.get('view')==='portal';
+    setTab('portal');
+    url.searchParams.set('view','portal');
+    if (customerId) url.searchParams.set('customer',customerId);
+    else url.searchParams.delete('customer');
+    if (customerId && projectId) url.searchParams.set('project',projectId);
+    else url.searchParams.delete('project');
+    const next=`${url.pathname}${url.search}${url.hash}`;
+    if (`${window.location.pathname}${window.location.search}${window.location.hash}`!==next) {
+      window.history[alreadyInPortal ? 'pushState' : 'replaceState'](null,'',next);
+    }
+    setPortalCustomerId(customerId);
+    setPortalProjectId(customerId ? projectId : '');
+    setPortalMobileView('files');
+    window.scrollTo({top:0});
+  }
+
+  function openProjectPortal(projectId:string) {
+    const project=projects.find((item)=>item.id===projectId);
+    if (!project) return;
+    openPortalScope(project.customer_id,project.id);
   }
 
   async function projectWorkspaceAction(payload: Record<string, unknown>, successMessage: string) {
@@ -2005,7 +2042,7 @@ export default function StudioPage() {
       ['catalog', 'Leistungen', Package] as const,
     ] : []),
     ...(canAdmin ? [['emails', 'E-Mail', Mail] as const] : []),
-    ['portal', 'Portal', ShieldCheck] as const,
+    ['portal', 'Kundenportale', ShieldCheck] as const,
     ['activity', 'Aktivität', RefreshCw] as const,
     ...(canAdmin ? [['team', 'Team', Users] as const, ['branding', 'Einstellungen', Settings2] as const] : []),
   ];
@@ -2028,7 +2065,7 @@ export default function StudioPage() {
     </header>
 
     <div className="hsv-layout">
-      <WorkspaceNavigation items={nav} active={tab} onSelect={setTab} customerCount={customers.length} onCreate={()=>setQuickCreateOpen(true)} onSearch={()=>setSearchOpen(true)} onInstall={()=>setInstallOpen(true)} onNewBusiness={()=>{setBusinessDraft({name:'',invoicePrefix:'HIVE'});setBusinessOpen(true);}} onCollapse={()=>setSidebarCollapsed(true)} recentProjects={projects.slice(0,3)} onProject={id=>void loadProjectWorkspace(id)} businessName={businessName}/>
+      <WorkspaceNavigation items={nav} active={tab} onSelect={setTab} customerCount={customers.length} onCreate={()=>setQuickCreateOpen(true)} onSearch={()=>setSearchOpen(true)} onInstall={()=>setInstallOpen(true)} onNewBusiness={()=>{setBusinessDraft({name:'',invoicePrefix:'HIVE'});setBusinessOpen(true);}} onCollapse={()=>setSidebarCollapsed(true)} recentProjects={projects.slice(0,3)} onProject={openProjectPortal} businessName={businessName}/>
 
       <main className="hsv-main">
         <div className="hive-breadcrumb"><span>{tab === 'businesses' ? 'Hive' : businessName.replace(/^Hive Dev · /,'')}</span><span>/</span><strong>{nav.find(([id])=>id===tab)?.[1]}</strong><time>{new Intl.DateTimeFormat('de-CH',{weekday:'short',day:'2-digit',month:'long',year:'numeric'}).format(new Date())}</time></div>
@@ -2061,9 +2098,9 @@ export default function StudioPage() {
           onOpen={(workspaceId)=>switchWorkspace(workspaceId,'overview')}
         />}
 
-        {tab === 'overview' && <WorkspaceOverview invoices={invoices} projects={projects} customerCount={customers.length} offerCount={offers.filter(o=>o.status==='draft'||o.status==='sent').length} activity={activityFeed} canViewFinance={canViewFinance} onNavigate={setTab} onProject={id=>void loadProjectWorkspace(id)} onCreateProject={()=>void openProject()} onSearch={query=>{setSearchQuery(query);setSearchOpen(true);}} onCreate={()=>setQuickCreateOpen(true)}/>}
+        {tab === 'overview' && <WorkspaceOverview invoices={invoices} projects={projects} customerCount={customers.length} offerCount={offers.filter(o=>o.status==='draft'||o.status==='sent').length} activity={activityFeed} canViewFinance={canViewFinance} onNavigate={setTab} onProject={openProjectPortal} onCreateProject={()=>void openProject()} onSearch={query=>{setSearchQuery(query);setSearchOpen(true);}} onCreate={()=>setQuickCreateOpen(true)}/>}
 
-        {tab === 'customers' && <CustomerDirectory customers={visibleCustomers} total={customers.length} query={listQuery} onQuery={setListQuery} onCreate={()=>openCustomer()} onOpen={customer=>void openCustomerWorkspace(customer)} onEdit={openCustomer} onDepartments={customer=>void openDepartments(customer)} onDelete={customer=>void deleteCustomer(customer)}/>}
+        {tab === 'customers' && <CustomerDirectory customers={visibleCustomers} total={customers.length} query={listQuery} onQuery={setListQuery} onCreate={()=>openCustomer()} onOpen={customer=>openPortalScope(customer.id)} onDetails={customer=>void openCustomerWorkspace(customer)} onEdit={openCustomer} onDepartments={customer=>void openDepartments(customer)} onDelete={customer=>void deleteCustomer(customer)}/>}
 
         {tab === 'projects' && <>
           <div className="hsv-rowtop">
@@ -2076,18 +2113,18 @@ export default function StudioPage() {
           {projectView === 'board' ? <ProjectBoard
             projects={visibleProjects}
             onStatus={(project,status)=>void updateProjectStatus(project as Project,status)}
-            onOpen={(projectId)=>void loadProjectWorkspace(projectId)}
+            onOpen={openProjectPortal}
             onEdit={(project)=>void openProject(project as Project)}
           /> : projectView === 'calendar' ? <ProjectCalendar
             projects={visibleProjects}
-            onOpen={(projectId)=>void loadProjectWorkspace(projectId)}
+            onOpen={openProjectPortal}
           /> : <div className="hsv-table hive-project-table">{visibleProjects.map((project) => <div key={project.id}>
             <div className="hive-project-identity"><span className="hsv-letter"><BriefcaseBusiness size={16}/></span>
             <span className="hsv-grow"><strong>{project.title}</strong><small>{relatedName(project.customers)}</small></span></div>
             <span className="hive-status" data-state={project.status}>{stateLabel[project.status] || project.status}</span><strong className="hive-table-amount">{money(project.budget_rappen)}</strong>
             <div className="hive-record-actions">
-            <button onClick={() => void loadProjectWorkspace(project.id)}>Projekt öffnen <ArrowUpRight size={14}/></button>
-            <button onClick={() => {setPortalCustomerId(project.customer_id);setPortalProjectId(project.id);setTab('portal');setPortalMobileView('files');}}>Portal <ArrowUpRight size={14}/></button>
+            <button onClick={() => openProjectPortal(project.id)}>Projekt öffnen <ArrowUpRight size={14}/></button>
+            <button onClick={() => void loadProjectWorkspace(project.id)}>Ablauf</button>
             <button aria-label={`Projekt ${project.title} bearbeiten`} onClick={() => void openProject(project)}><Pencil size={15}/></button>
             <button aria-label="Projekt löschen" onClick={() => void deleteProject(project)}><Trash2 size={16}/></button>
             </div>
@@ -2185,7 +2222,7 @@ export default function StudioPage() {
               {customers.map((customer)=>{
                 const customerProjects=projects.filter((project)=>project.customer_id===customer.id);
                 const customerFiles=portal.files.filter((file)=>file.customer_id===customer.id);
-                return <button key={customer.id} type="button" onClick={()=>{setPortalCustomerId(customer.id);setPortalProjectId('');setPortalMobileView('files');}}>
+                return <button key={customer.id} type="button" onClick={()=>openPortalScope(customer.id)}>
                   <span className="hive-portal-customer-avatar">{customerName(customer).charAt(0).toUpperCase()}</span>
                   <strong>{customerName(customer)}</strong>
                   <small>{customerProjects.length} {customerProjects.length===1?'Projekt':'Projekte'} · {customerFiles.length} {customerFiles.length===1?'Datei':'Dateien'}</small>
@@ -2204,28 +2241,58 @@ export default function StudioPage() {
             </section>}
           </> : customers.some((customer)=>customer.id===portalCustomerId) ? <>
             <nav className="hive-portal-breadcrumb" aria-label="Portalnavigation">
-              <button type="button" onClick={()=>{setPortalCustomerId('');setPortalProjectId('');}}>Kundenportale</button><span>/</span>
-              {portalProjectId ? <button type="button" onClick={()=>setPortalProjectId('')}>{customerName(customers.find((customer)=>customer.id===portalCustomerId))}</button> : <strong>{customerName(customers.find((customer)=>customer.id===portalCustomerId))}</strong>}
+              <button type="button" onClick={()=>openPortalScope()}>Kundenportale</button><span>/</span>
+              {portalProjectId ? <button type="button" onClick={()=>openPortalScope(portalCustomerId)}>{customerName(customers.find((customer)=>customer.id===portalCustomerId))}</button> : <strong>{customerName(customers.find((customer)=>customer.id===portalCustomerId))}</strong>}
               {portalProjectId && <><span>/</span><strong>{projects.find((project)=>project.id===portalProjectId && project.customer_id===portalCustomerId)?.title || 'Projekt'}</strong></>}
             </nav>
             <div className="hive-portal-customer-heading">
               <div><span className="auth-kicker">{portalProjectId ? 'PROJEKTPORTAL' : 'KUNDENBEREICH'}</span>
                 <h2>{portalProjectId ? projects.find((project)=>project.id===portalProjectId && project.customer_id===portalCustomerId)?.title : customerName(customers.find((customer)=>customer.id===portalCustomerId))}</h2>
-                <p>{portalProjectId ? 'Dateien für dieses Projekt prüfen und veröffentlichen.' : 'Projekte, Dateien und Zugänge dieses Kunden an einem Ort.'}</p></div>
+                <p>{portalProjectId ? 'Produktion, Dateien und Veröffentlichung dieses Projekts.' : 'Kontakt, Projekte, Dateien und Portalzugang an einem Ort.'}</p></div>
               <div className="hive-row-actions">
+                {!portalProjectId && <button className="hsv-outline" onClick={()=>{const customer=customers.find((item)=>item.id===portalCustomerId);if(customer)void openCustomerWorkspace(customer);}}>Kundenakte</button>}
+                {portalProjectId && <button className="hsv-outline" onClick={()=>void loadProjectWorkspace(portalProjectId)}>Projektablauf</button>}
                 {canAdmin && <button className="hsv-outline" onClick={()=>void openPortalInvite(portalCustomerId)}>Zugang einladen</button>}
                 <button className="hsv-primary" onClick={()=>void openPortalFile(portalCustomerId,portalProjectId)}><Plus size={15}/> Datei hochladen</button>
               </div>
             </div>
+            {!portalProjectId && <div className="hive-portal-customer-summary">
+              <div><span>KONTAKT</span><strong>{customers.find((customer)=>customer.id===portalCustomerId)?.contact_name || customerName(customers.find((customer)=>customer.id===portalCustomerId))}</strong><small>{customers.find((customer)=>customer.id===portalCustomerId)?.email || 'Keine E-Mail hinterlegt'}</small></div>
+              <div><span>PROJEKTE</span><strong>{projects.filter((project)=>project.customer_id===portalCustomerId).length}</strong><small>Aufträge dieses Kunden</small></div>
+              <div><span>RECHNUNGEN</span><strong>{invoices.filter((invoice)=>invoice.customer_id===portalCustomerId && ['sent','overdue'].includes(invoice.status)).length}</strong><small>Offen oder überfällig</small></div>
+              <div><span>PORTAL</span><strong>{portal.memberships.some((member)=>member.customer_id===portalCustomerId && member.status==='active') ? 'Aktiv' : 'Nicht freigegeben'}</strong><small>{portal.files.filter((file)=>file.customer_id===portalCustomerId && Boolean(file.published_at)).length} Dateien veröffentlicht</small></div>
+            </div>}
+            {portalProjectId && <div className="hive-portal-project-summary">
+              <span className="hive-status" data-state={projects.find((project)=>project.id===portalProjectId)?.status}>{stateLabel[projects.find((project)=>project.id===portalProjectId)?.status || ''] || 'Projekt'}</span>
+              <p>{projects.find((project)=>project.id===portalProjectId)?.description || 'Hier liegen die Medien, Dokumente und Freigaben dieses Projekts.'}</p>
+              <small>{portal.files.filter((file)=>file.project_id===portalProjectId && !file.published_at).length} Entwürfe · {portal.files.filter((file)=>file.project_id===portalProjectId && Boolean(file.published_at)).length} veröffentlicht</small>
+            </div>}
             {!portalProjectId && <section className="hive-portal-projects-section">
               <div className="hsv-rowtop"><strong>Projekte</strong></div>
               <div className="hive-portal-project-grid">
-                {projects.filter((project)=>project.customer_id===portalCustomerId).map((project)=><button type="button" key={project.id} onClick={()=>{setPortalProjectId(project.id);setPortalMobileView('files');}}>
+                {projects.filter((project)=>project.customer_id===portalCustomerId).map((project)=><button type="button" key={project.id} onClick={()=>openPortalScope(portalCustomerId,project.id)}>
                   <span className="hsv-letter"><BriefcaseBusiness size={17}/></span><strong>{project.title}</strong>
                   <small>{stateLabel[project.status] || project.status} · {portal.files.filter((file)=>file.project_id===project.id).length} Dateien</small>
                   <span>Projekt öffnen <ArrowUpRight size={15}/></span>
                 </button>)}
                 {!projects.some((project)=>project.customer_id===portalCustomerId) && <p className="hsv-empty">Noch kein Projekt. Dateien können direkt beim Kunden abgelegt werden.</p>}
+              </div>
+            </section>}
+            {!portalProjectId && canViewFinance && <section className="hive-portal-finance-section">
+              <div className="hsv-rowtop"><strong>Rechnungen & Offerten</strong></div>
+              <div className="hsv-table">
+                {invoices.filter((invoice)=>invoice.customer_id===portalCustomerId).map((invoice)=><div key={invoice.id}>
+                  <span className="hsv-letter"><CreditCard size={16}/></span>
+                  <span className="hsv-grow"><strong>{invoice.number_finalized ? invoice.invoice_number : 'Rechnungsentwurf'}</strong><small>{stateLabel[invoice.status] || invoice.status} · fällig {shortDate(invoice.due_date)}</small></span>
+                  <strong>{money(invoice.total_rappen,invoice.currency)}</strong>
+                  {invoice.number_finalized && <button onClick={()=>void invoiceAction(invoice,'download')}>PDF</button>}
+                </div>)}
+                {offers.filter((offer)=>offer.customer_id===portalCustomerId).map((offer)=><div key={offer.id}>
+                  <span className="hsv-letter"><FileText size={16}/></span>
+                  <span className="hsv-grow"><strong>{offer.title}</strong><small>{offer.offer_number} · {stateLabel[offer.status] || offer.status}</small></span>
+                  <strong>{money(offer.total_rappen)}</strong>
+                </div>)}
+                {!invoices.some((invoice)=>invoice.customer_id===portalCustomerId) && !offers.some((offer)=>offer.customer_id===portalCustomerId) && <p className="hsv-empty">Noch keine Rechnungen oder Offerten für diesen Kunden.</p>}
               </div>
             </section>}
             <div className="hive-mobile-subtabs" role="tablist" aria-label="Kundenportal-Bereiche">
@@ -2260,7 +2327,7 @@ export default function StudioPage() {
 
           <section className="hive-portal-section" data-mobile-active={portalMobileView==='files'}>
           <div className="hsv-rowtop" style={{ marginTop: 24 }}>
-            <strong>{portalProjectId ? 'Projektdateien' : 'Dateien dieses Kunden'}</strong>
+            <strong>{portalProjectId ? 'Projektdateien' : 'Alle Dateien dieses Kunden'}</strong>
             <div className="hive-row-actions">
               {portalProjectId && portal.files.filter((file)=>file.project_id===portalProjectId && !file.published_at).length>1 && <button className="hsv-outline" onClick={()=>{setPublishBatch(portal.files.filter((file)=>file.project_id===portalProjectId && !file.published_at));setNotifyOnPublish(true);}}>Alle Entwürfe veröffentlichen</button>}
             </div>
@@ -2283,7 +2350,7 @@ export default function StudioPage() {
             <span className="hsv-grow"><strong>{item.summary}</strong><small>{item.event_type} · {new Date(item.created_at).toLocaleString('de-CH')}</small></span>
           </div>)}</div>
           </section>
-          </> : <div className="hsv-empty">Dieser Kunde ist nicht mehr verfügbar. <button onClick={()=>{setPortalCustomerId('');setPortalProjectId('');}}>Zur Übersicht</button></div>}
+          </> : <div className="hsv-empty">Dieser Kunde ist nicht mehr verfügbar. <button onClick={()=>openPortalScope()}>Zur Übersicht</button></div>}
         </>}
 
         {tab === 'activity' && !secondaryPending && !secondaryIssues['activity'] && <>
@@ -2443,7 +2510,7 @@ export default function StudioPage() {
     {installOpen && <Modal title="Hive auf deinem iPhone" onClose={()=>setInstallOpen(false)}><InstallGuide/></Modal>}
 
     {mobileMenuOpen && <Modal title="Navigation" className="hive-navigation-drawer" onClose={()=>setMobileMenuOpen(false)}>
-      <WorkspaceNavigation items={nav} active={tab} customerCount={customers.length} onSelect={id=>{setTab(id);setMobileMenuOpen(false);window.scrollTo({top:0});}} onCreate={()=>{setMobileMenuOpen(false);setQuickCreateOpen(true);}} onSearch={()=>{setMobileMenuOpen(false);setSearchOpen(true);}} onInstall={()=>{setMobileMenuOpen(false);setInstallOpen(true);}} onNewBusiness={()=>{setMobileMenuOpen(false);setBusinessDraft({name:'',invoicePrefix:'HIVE'});setBusinessOpen(true);}} recentProjects={projects.slice(0,3)} onProject={id=>{setMobileMenuOpen(false);void loadProjectWorkspace(id);}} businessName={businessName}/>
+      <WorkspaceNavigation items={nav} active={tab} customerCount={customers.length} onSelect={id=>{setTab(id);setMobileMenuOpen(false);window.scrollTo({top:0});}} onCreate={()=>{setMobileMenuOpen(false);setQuickCreateOpen(true);}} onSearch={()=>{setMobileMenuOpen(false);setSearchOpen(true);}} onInstall={()=>{setMobileMenuOpen(false);setInstallOpen(true);}} onNewBusiness={()=>{setMobileMenuOpen(false);setBusinessDraft({name:'',invoicePrefix:'HIVE'});setBusinessOpen(true);}} recentProjects={projects.slice(0,3)} onProject={id=>{setMobileMenuOpen(false);openProjectPortal(id);}} businessName={businessName}/>
     </Modal>}
 
     {searchOpen && <div className="hsv-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setSearchOpen(false); }}>
@@ -2564,7 +2631,7 @@ export default function StudioPage() {
           <button className="hsv-icon" onClick={() => setProjectWorkspaceOpen(false)} aria-label="Schliessen"><X size={18}/></button>
         </div>
         <div className="hsv-paper" style={{ maxWidth: 1050 }}>
-          <button type="button" className="hsv-primary" onClick={()=>{const project=projects.find((item)=>item.id===projectWorkspace.project.id);if(!project)return;setPortalCustomerId(project.customer_id);setPortalProjectId(project.id);setProjectWorkspaceOpen(false);setPortalMobileView('files');setTab('portal');}}>Projektportal öffnen <ArrowUpRight size={14}/></button>
+          <button type="button" className="hsv-primary" onClick={()=>{setProjectWorkspaceOpen(false);openProjectPortal(projectWorkspace.project.id);}}>Projektbereich öffnen <ArrowUpRight size={14}/></button>
           <div className="hsv-cards" style={{ gridTemplateColumns:'repeat(3,minmax(0,1fr))' }}>
             <button type="button"><span>TASKS</span><strong>{projectWorkspace.tasks.length.toString().padStart(2,'0')}</strong><small>{projectWorkspace.tasks.filter((task) => task.status === 'done').length} erledigt</small></button>
             <button type="button"><span>DELIVERABLES</span><strong>{projectWorkspace.deliverables.length.toString().padStart(2,'0')}</strong><small>{projectWorkspace.deliverables.filter((item) => item.status === 'delivered').length} geliefert</small></button>
@@ -2689,7 +2756,7 @@ export default function StudioPage() {
               <p>{[customerWorkspace.customer.email,customerWorkspace.customer.phone,[customerWorkspace.customer.postal_code,customerWorkspace.customer.city].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || 'Keine Kontaktdaten'}</p>
             </div>
           </div>
-          <button className="hsv-primary" type="button" onClick={()=>{setPortalCustomerId(customerWorkspace.customer.id);setPortalProjectId('');setCustomerWorkspaceOpen(false);setPortalMobileView('files');setTab('portal');}}>Kundenportal öffnen <ArrowUpRight size={14}/></button>
+          <button className="hsv-primary" type="button" onClick={()=>{setCustomerWorkspaceOpen(false);openPortalScope(customerWorkspace.customer.id);}}>Kundenbereich öffnen <ArrowUpRight size={14}/></button>
 
           <div className="hive-detail-tabs" role="tablist" aria-label="Kundenakte Bereiche" onKeyDown={event=>{
             const keys=['ArrowRight','ArrowLeft','Home','End'];

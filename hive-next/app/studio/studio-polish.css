@@ -1420,3 +1420,13 @@ html[data-theme="dark"] .hive-calendar-day[data-today="true"]>span{color:#111}
 .hive-portal-customer-heading .hive-row-actions{display:flex;gap:8px;flex-wrap:wrap}
 .hive-portal-requests-overview{margin-top:24px}
 @media(max-width:600px){.hive-portal-customer-grid,.hive-portal-project-grid{grid-template-columns:1fr}.hive-portal-customer-grid>button,.hive-portal-project-grid>button{min-height:140px}.hive-portal-customer-heading{align-items:flex-start}.hive-portal-customer-heading .hive-row-actions{width:100%}.hive-portal-customer-heading .hsv-primary{flex:1}}
+.hive-portal-customer-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 30px}
+.hive-portal-customer-summary>div{display:flex;flex-direction:column;gap:8px;min-width:0;padding:17px;border:1px solid var(--line);border-radius:13px;background:var(--surface)}
+.hive-portal-customer-summary span{font-size:10px;letter-spacing:.1em;color:var(--muted);font-weight:650}
+.hive-portal-customer-summary strong{font-size:17px;overflow-wrap:anywhere}
+.hive-portal-customer-summary small,.hive-portal-project-summary small{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.hive-portal-project-summary{padding:20px;border:1px solid var(--line);border-radius:15px;background:var(--surface);margin-bottom:30px}
+.hive-portal-project-summary p{color:var(--ink);line-height:1.55;margin:14px 0}
+.hive-portal-finance-section{margin-bottom:32px}
+@media(max-width:950px){.hive-portal-customer-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.hive-portal-customer-summary{grid-template-columns:1fr 1fr}.hive-portal-customer-summary>div{padding:13px}.hive-portal-customer-summary strong{font-size:14px}}

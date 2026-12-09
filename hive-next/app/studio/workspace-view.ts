@@ -24,6 +24,10 @@ export function useWorkspaceView() {
     const url = new URL(window.location.href);
     if (next === 'overview') url.searchParams.delete('view');
     else url.searchParams.set('view', next);
+    if (next !== 'portal') {
+      url.searchParams.delete('customer');
+      url.searchParams.delete('project');
+    }
     window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
   }, []);
   return [view, navigate] as const;
