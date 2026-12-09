@@ -442,6 +442,7 @@ async function openGalleryShare(projectId){
   document.querySelector('#gallery-share-title').textContent=project?.title||'Galerie teilen';
   document.querySelector('#gallery-share-error').textContent='';
   galleryForm.reset();
+  updateGalleryShare({shareId:null,enabled:false});
   galleryDialog.showModal();
   try{updateGalleryShare(await galleryRequest('status',projectId));}catch(error){document.querySelector('#gallery-share-error').textContent=error.message;}
 }
