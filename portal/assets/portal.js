@@ -24,6 +24,10 @@ const mediaSection = document.querySelector("#media-section");
 const mediaNav = document.querySelector("#media-nav");
 const mediaDialog = document.querySelector("#media-dialog");
 const mediaStage = document.querySelector("#media-stage");
+const galleryDialog = document.querySelector('#gallery-share-dialog');
+const galleryForm = document.querySelector('#gallery-share-form');
+let galleryProjectId = null;
+let galleryShareId = null;
 let activeMedia = [];
 let activeMediaIndex = -1;
 const mediaUrls = new Map();
@@ -120,7 +124,7 @@ function renderMedia(files) {
     if (!groups.has(title)) groups.set(title, []);
     groups.get(title).push(file);
   }
-  mediaEl.innerHTML = [...groups].map(([title, items]) => `<div class="media-group"><h3>${esc(title)}</h3><div class="media-grid">${items.map((file) => `<article class="media-card"><button class="media-open" type="button" data-media-id="${esc(file.id)}"><span class="media-art">${mediaType(file) === "image" || file.preview_blob_path ? `<img data-media-thumbnail="${esc(file.id)}" loading="lazy" alt="${esc(file.title)}"/>${mediaType(file) === "video" ? `<span class="media-play media-play-overlay" aria-hidden="true">▶</span>` : ""}` : `<span class="media-play" aria-hidden="true">▶</span>`}</span><span class="media-info"><strong>${esc(file.title)}</strong><small>${mediaType(file) === "video" ? "Film ansehen" : "Foto ansehen"}</small></span></button></article>`).join("")}</div></div>`).join("");
+  mediaEl.innerHTML = [...groups].map(([title, items]) => `<div class="media-group"><div class="media-group-head"><h3>${esc(title)}</h3>${items[0]?.project_id ? `<button type="button" class="gallery-share-trigger" data-gallery-project="${esc(items[0].project_id)}">Galerie öffnen & teilen ↗</button>` : ''}</div><div class="media-grid">${items.map((file) => `<article class="media-card"><button class="media-open" type="button" data-media-id="${esc(file.id)}"><span class="media-art">${mediaType(file) === "image" || file.preview_blob_path ? `<img data-media-thumbnail="${esc(file.id)}" loading="lazy" alt="${esc(file.title)}"/>${mediaType(file) === "video" ? `<span class="media-play media-play-overlay" aria-hidden="true">▶</span>` : ""}` : `<span class="media-play" aria-hidden="true">▶</span>`}</span><span class="media-info"><strong>${esc(file.title)}</strong><small>${mediaType(file) === "video" ? "Film ansehen" : "Foto ansehen"}</small></span></button></article>`).join("")}</div></div>`).join("");
   const observer = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
@@ -371,6 +375,8 @@ async function loadPortal() {
     } finally { button.disabled = false; }
   });
   mediaEl.addEventListener("click", (event) => {
+    const gallery = event.target.closest('[data-gallery-project]');
+    if(gallery){void openGalleryShare(gallery.dataset.galleryProject);return;}
     const button = event.target.closest("[data-media-id]");
     if (!button) return;
     const file = portalData.files.find((item) => item.id === button.dataset.mediaId);
@@ -411,6 +417,49 @@ offerAcceptConfirm.addEventListener("click", async () => {
   offerAcceptDialog.close();
   activeOfferId = null;
   await loadPortal();
+});
+
+async function galleryRequest(action,projectId,password=''){
+  const {data:{session}}=await supabase.auth.getSession();
+  if(!session)throw new Error('Bitte melde dich erneut an.');
+  const response=await fetch(`${HEAV_ADMIN_CONFIG.supabaseUrl}/functions/v1/gallery-share`,{method:'POST',headers:{'Content-Type':'application/json','apikey':HEAV_ADMIN_CONFIG.supabaseAnonKey,Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({action,projectId,password})});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||'Galerie konnte nicht aktualisiert werden.');
+  return result;
+}
+function updateGalleryShare(share){
+  galleryShareId=share.shareId||null;
+  const link=galleryShareId?`https://os.michiastegegne.com/gallery/${galleryShareId}`:'';
+  document.querySelector('#gallery-share-link').value=link;
+  document.querySelector('#gallery-share-actions').hidden=!share.enabled;
+  document.querySelector('#gallery-share-state').textContent=share.enabled?'Link aktiv. Das Passwort wird zum Öffnen benötigt.':'Noch kein Galerielink aktiv.';
+}
+async function openGalleryShare(projectId){
+  galleryProjectId=projectId;
+  const project=portalData.projects.find(item=>item.id===projectId);
+  document.querySelector('#gallery-share-title').textContent=project?.title||'Galerie teilen';
+  document.querySelector('#gallery-share-error').textContent='';
+  galleryForm.reset();
+  galleryDialog.showModal();
+  try{updateGalleryShare(await galleryRequest('status',projectId));}catch(error){document.querySelector('#gallery-share-error').textContent=error.message;}
+}
+galleryForm.addEventListener('submit',async event=>{
+  event.preventDefault();const password=galleryForm.elements.password.value;
+  const submit=galleryForm.querySelector('[type=submit]');submit.disabled=true;
+  document.querySelector('#gallery-share-error').textContent='';
+  try{updateGalleryShare(await galleryRequest('save',galleryProjectId,password));galleryForm.elements.password.value='';}
+  catch(error){document.querySelector('#gallery-share-error').textContent=error.message;}
+  finally{submit.disabled=false;}
+});
+document.querySelector('#gallery-share-open').addEventListener('click',()=>{if(galleryShareId)window.open(`https://os.michiastegegne.com/gallery/${galleryShareId}`,'_blank','noopener');});
+document.querySelector('#gallery-share-copy').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(document.querySelector('#gallery-share-link').value);document.querySelector('#gallery-share-state').textContent='Link kopiert. Teile das Passwort separat.';}
+  catch{document.querySelector('#gallery-share-error').textContent='Kopieren nicht möglich. Markiere den Link und kopiere ihn manuell.';}
+});
+document.querySelector('#gallery-share-disable').addEventListener('click',async()=>{
+  if(!galleryProjectId)return;
+  try{updateGalleryShare(await galleryRequest('disable',galleryProjectId));}
+  catch(error){document.querySelector('#gallery-share-error').textContent=error.message;}
 });
 
 reviewForm.addEventListener("submit", async (event) => {
