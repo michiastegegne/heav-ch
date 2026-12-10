@@ -96,7 +96,7 @@ function renderOffers(offers) {
     const items = (offer.offer_items || []).sort((a, b) => a.position - b.position);
     const selected = offer.id === new URLSearchParams(window.location.search).get("offer");
     const isAvailable = offer.status === "sent" && offer.valid_until >= new Date().toISOString().slice(0, 10);
-    return `<article class="offer-card ${selected ? "is-selected" : ""}" id="offer-${esc(offer.id)}"><div class="offer-card-head"><div><span class="eyebrow">OFF ${esc(offer.offer_number)}</span><h3>${esc(offer.title)}</h3><span class="offer-reference">Gültig bis ${date(offer.valid_until)}</span></div><span class="status ${esc(offer.status)}">${esc(status(offer.status))}</span></div>${offer.notes ? `<p>${esc(offer.notes)}</p>` : ""}<div class="offer-items">${items.map((item) => `<div class="offer-item"><span>${esc(item.description)}<small>${esc(item.quantity)} × ${chf(item.unit_price_rappen)}</small></span><strong>${chf(Math.round(Number(item.quantity) * Number(item.unit_price_rappen)))}</strong></div>`).join("")}</div><div class="offer-total"><span>Total inkl. MWST</span><strong>${chf(offer.total_rappen)}</strong></div><p class="offer-legal-copy">${esc(offer.terms)}</p><div class="offer-actions">${isAvailable ? `<button class="primary-button" type="button" data-accept-offer="${esc(offer.id)}">Offerte annehmen <span aria-hidden="true">↗</span></button>` : offer.status === "accepted" ? `<span class="offer-accepted">Verbindlich angenommen am ${dateTime(offer.accepted_at)}</span>` : ""}</div></article>`;
+    return `<article class="offer-card ${selected ? "is-selected" : ""}" id="offer-${esc(offer.id)}"><div class="offer-card-head"><div><span class="eyebrow">OFF ${esc(offer.offer_number)}</span><h3>${esc(offer.title)}</h3><span class="offer-reference">Gültig bis ${date(offer.valid_until)}</span></div><span class="status ${esc(offer.status)}">${esc(status(offer.status))}</span></div>${offer.notes ? `<p>${esc(offer.notes)}</p>` : ""}<div class="offer-items">${items.map((item) => `<div class="offer-item"><span>${esc(item.description)}<small>${esc(item.quantity)} × ${chf(item.unit_price_rappen)}</small></span><strong>${chf(Math.round(Number(item.quantity) * Number(item.unit_price_rappen)))}</strong></div>`).join("")}</div><div class="offer-total"><span>Total inkl. MWST</span><strong>${chf(offer.total_rappen)}</strong></div><details class="offer-terms-details"><summary><span class="offer-info-symbol" aria-hidden="true">i</span> Weitere Informationen und Bedingungen</summary><p class="offer-legal-copy">${esc(offer.terms)}</p></details><div class="offer-actions">${isAvailable ? `<button class="primary-button" type="button" data-accept-offer="${esc(offer.id)}">Offerte annehmen <span aria-hidden="true">↗</span></button>` : offer.status === "accepted" ? `<span class="offer-accepted">Verbindlich angenommen am ${dateTime(offer.accepted_at)}</span>` : ""}</div></article>`;
   }).join("") : empty("Aktuell liegt keine Offerte für dieses Kundenkonto vor.");
 }
 function renderFiles(files) {
@@ -286,6 +286,9 @@ async function loadPortal() {
     const button = event.target.closest("[data-accept-offer]");
     if (!button) return;
     activeOfferId = button.dataset.acceptOffer;
+    const terms = button.closest(".offer-card")?.querySelector(".offer-terms-details .offer-legal-copy")?.textContent || "";
+    const dialogTerms = document.querySelector("#offer-accept-terms");
+    if (dialogTerms) dialogTerms.textContent = terms;
     offerAcceptDialog.showModal();
     offerAcceptConfirm.focus({ preventScroll: true });
   });

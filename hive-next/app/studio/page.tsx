@@ -2174,7 +2174,7 @@ export default function StudioPage() {
             <div className="hive-record-actions">
             <button onClick={() => void openOfferHistory(offer)}><Clock3 size={14}/> Verlauf</button>
             <button onClick={() => void duplicateOffer(offer)}>Duplizieren</button>
-            <button onClick={() => openOfferDocument(offer)}>Drucken/PDF</button>
+            <button onClick={() => openOfferDocument(offer)}>Vorschau / PDF</button>
             {offer.status === 'draft' && <button onClick={() => void openOfferDraft(offer)}>Bearbeiten</button>}
             {offer.status === 'draft' && <button onClick={() => void offerAction(offer, 'share')}>Portal freigeben</button>}
             {offer.status === 'sent' && <button aria-label="Offerte per E-Mail senden" disabled={offerSendBusyIds.has(offer.id) || Boolean(sendPreparing)} aria-busy={offerSendBusyIds.has(offer.id) || sendPreparing === `offer:${offer.id}`} onClick={() => void prepareDocumentEmailSend('offer', offer)}>{offerSendBusyIds.has(offer.id) ? 'Wird gesendet …' : sendPreparing === `offer:${offer.id}` ? 'Prüfe Empfänger …' : 'E-Mail'}</button>}
@@ -3025,7 +3025,7 @@ export default function StudioPage() {
 
     {offerOpen && <DocumentEditor onSubmit={createOffer} saveLabel={offerDraft.id ? 'Änderungen speichern' : 'Offertenentwurf erstellen'} title={offerDraft.id ? 'Offerte bearbeiten' : 'Offerte erstellen'} lines={offerDraft.lines} total={offerTotal} taxRate={offerDraft.taxRate} onClose={() => setOfferOpen(false)}
       summaryFields={<label>Steuersatz %<input type="number" min="0" max="100" step="0.1" value={offerDraft.taxRate} onChange={(e) => setOfferDraft({ ...offerDraft, taxRate: Number(e.target.value) })}/></label>}
-      notes={<label className="hive-document-wide">Bedingungen<textarea required rows={3} value={offerDraft.terms} onChange={(e) => setOfferDraft({ ...offerDraft, terms: e.target.value })}/></label>}
+      notes={<><label className="hive-document-wide">Weitere Informationen<textarea rows={3} maxLength={8000} value={offerDraft.notes} onChange={(e) => setOfferDraft({ ...offerDraft, notes: e.target.value })} placeholder="Optionale Hinweise zur Offerte"/></label><label className="hive-document-wide">Bedingungen<textarea required minLength={20} maxLength={8000} rows={7} value={offerDraft.terms} onChange={(e) => setOfferDraft({ ...offerDraft, terms: e.target.value })} placeholder="Zusatzstunden, Reisekosten, Korrekturen und weitere Vereinbarungen"/></label></>}
       catalog={products.some((product) => product.active) && <label className="hive-document-wide">Leistung hinzufügen<select defaultValue="" onChange={(e) => { if (e.target.value) addProductToOffer(e.target.value); e.currentTarget.value=''; }}><option value="">Aus Katalog wählen…</option>{products.filter((product) => product.active).map((product) => <option key={product.id} value={product.id}>{product.name} · {money(product.unit_price_rappen)}</option>)}</select></label>}
       onAddLine={() => setOfferDraft({ ...offerDraft, lines: [...offerDraft.lines, { description: '', quantity: 1, unitPrice: 0 }] })}
       onLineChange={(index, line) => setOfferDraft({ ...offerDraft, lines: offerDraft.lines.map((current, i) => i === index ? line : current) })}

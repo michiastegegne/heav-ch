@@ -105,14 +105,23 @@ td{padding:13px 8px;border-bottom:1px solid #ddd;vertical-align:top}
 .totals .grand{font-size:20px;font-weight:800;border-top:1px solid #111;margin-top:7px;padding-top:14px}
 .notes{margin-top:46px;display:grid;gap:24px}
 .notes h3{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#777;margin:0 0 8px}
-.notes p{white-space:pre-wrap;line-height:1.6;margin:0}
+.notes p{white-space:pre-wrap;line-height:1.6;margin:0;overflow-wrap:anywhere}
+.terms-details{border:1px solid #ddd;border-radius:8px;padding:14px}
+.terms-details summary{cursor:pointer;font-weight:600;display:flex;align-items:center;gap:9px;list-style:none}
+.terms-details summary::-webkit-details-marker{display:none}
+.terms-details summary::after{content:"+";margin-left:auto}
+.terms-details[open] summary::after{content:"−"}
+.terms-details p{margin-top:14px}
+.info-symbol{border:1px solid currentColor;border-radius:50%;width:18px;height:18px;text-align:center;font-size:12px;line-height:16px}
+.terms-print{display:none}
 .footer{margin-top:60px;padding-top:16px;border-top:1px solid #ddd;font-size:11px;color:#666;display:flex;justify-content:space-between;gap:20px}
 .actions{position:fixed;right:24px;bottom:24px}
 .actions button{border:0;background:#111;color:#fff;padding:12px 16px;border-radius:8px;font-weight:700;cursor:pointer}
 @media print{
   body{background:#fff}
   .sheet{width:auto;min-height:auto;margin:0;padding:0;box-shadow:none}
-  .actions{display:none}
+  .actions,.terms-details{display:none}
+  .terms-print{display:block}
 }
 </style>
 </head>
@@ -152,7 +161,8 @@ td{padding:13px 8px;border-bottom:1px solid #ddd;vertical-align:top}
 
   <section class="notes">
     ${offer.notes ? `<div><h3>Notiz</h3><p>${esc(offer.notes)}</p></div>` : ''}
-    <div><h3>Bedingungen</h3><p>${esc(offer.terms)}</p></div>
+    <details class="terms-details"><summary><span class="info-symbol" aria-hidden="true">i</span> Weitere Informationen und Bedingungen</summary><p>${esc(offer.terms)}</p></details>
+    <div class="terms-print"><h3>Weitere Informationen und Bedingungen</h3><p>${esc(offer.terms)}</p></div>
   </section>
 
   <footer class="footer">
