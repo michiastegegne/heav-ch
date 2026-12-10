@@ -2111,7 +2111,7 @@ export default function StudioPage() {
           onOpen={(workspaceId)=>switchWorkspace(workspaceId,'overview')}
         />}
 
-        {tab === 'overview' && <WorkspaceOverview invoices={invoices} projects={projects} customerCount={customers.length} offerCount={offers.filter(o=>o.status==='draft'||o.status==='sent').length} activity={activityFeed} canViewFinance={canViewFinance} onNavigate={setTab} onProject={openProjectPortal} onCreateProject={()=>void openProject()} onSearch={query=>{setSearchQuery(query);setSearchOpen(true);}} onCreate={()=>setQuickCreateOpen(true)}/>}
+        {tab === 'overview' && <WorkspaceOverview invoices={invoices} projects={projects} customerCount={customers.length} offers={offers} currency={settings?.currency || 'CHF'} activity={activityFeed} canViewFinance={canViewFinance} onNavigate={setTab} onProject={openProjectPortal} onCreateProject={()=>void openProject()} onSearch={query=>{setSearchQuery(query);setSearchOpen(true);}} onCreate={()=>setQuickCreateOpen(true)}/>}
 
         {tab === 'customers' && <CustomerDirectory customers={visibleCustomers} total={customers.length} query={listQuery} onQuery={setListQuery} onCreate={()=>openCustomer()} onOpen={customer=>openPortalScope(customer.id)} onDetails={customer=>void openCustomerWorkspace(customer)} onEdit={openCustomer} onDepartments={customer=>void openDepartments(customer)} onDelete={customer=>void deleteCustomer(customer)}/>}
 
