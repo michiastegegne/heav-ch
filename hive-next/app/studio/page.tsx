@@ -226,6 +226,8 @@ export default function StudioPage() {
   const [portalMobileView, setPortalMobileView] = useState<'access'|'files'|'requests'|'activity'>('files');
   const [portalCustomerId, setPortalCustomerId] = useState('');
   const [portalProjectId, setPortalProjectId] = useState('');
+  const [portalQuery, setPortalQuery] = useState('');
+  const [portalAccessFilter, setPortalAccessFilter] = useState<'all'|'active'|'inactive'>('all');
   useEffect(() => {
     const restorePortalPath=()=>{
       const params=new URLSearchParams(window.location.search);
@@ -2052,6 +2054,17 @@ export default function StudioPage() {
   const visibleProjects = projects.filter(p => matchesList(p.title,relatedName(p.customers)) && (listStatus === 'all' || p.status === listStatus));
   const visibleInvoices = invoices.filter(i => matchesList(i.invoice_number,relatedName(i.customers)) && (listStatus === 'all' || i.status === listStatus));
   const visibleOffers = offers.filter(o => matchesList(o.title,o.offer_number,relatedName(o.customers)) && (listStatus === 'all' || o.status === listStatus));
+  const portalDirectory = customers.map((customer) => ({
+    customer,
+    customerProjects: projects.filter((project) => project.customer_id === customer.id),
+    customerFiles: portal.files.filter((file) => file.customer_id === customer.id),
+    hasAccess: portal.memberships.some((member) => member.customer_id === customer.id && member.status === 'active'),
+  })).sort((a,b) => customerName(a.customer).localeCompare(customerName(b.customer),'de-CH'));
+  const portalSearch = portalQuery.trim().toLocaleLowerCase('de-CH');
+  const visiblePortalDirectory = portalDirectory.filter(({customer,customerProjects,hasAccess}) =>
+    (portalAccessFilter === 'all' || (portalAccessFilter === 'active' ? hasAccess : !hasAccess)) &&
+    (!portalSearch || [customerName(customer),customer.contact_name,customer.email,...customerProjects.map((project)=>project.title)]
+      .filter(Boolean).join(' ').toLocaleLowerCase('de-CH').includes(portalSearch)));
   const listTabs = ['customers','projects','invoices','offers'].includes(tab);
   const headingCopy:Partial<Record<Tab,string>> = {businesses:'Alle deine Businesses, getrennt geführt und gemeinsam im Blick.',overview:'Dein Studio auf einen Blick.',customers:'Kontakte, Beziehungen und die gemeinsame Arbeit.',projects:'Von der ersten Idee bis zur letzten Abgabe.',invoices:'Rechnungen, Fälligkeiten und Zahlungseingänge.',offers:'Aus Anfragen werden konkrete Aufträge.',catalog:'Deine Leistungen und Preise an einem Ort.',portal:'Dokumente und Freigaben für deine Kunden.',activity:'Was sich in deinem Workspace verändert hat.'};
 
@@ -2214,24 +2227,29 @@ export default function StudioPage() {
 
         {tab === 'portal' && !secondaryPending && !secondaryIssues['portal'] && <>
           {!portalCustomerId ? <>
-            <div className="hsv-intro" style={{marginBottom:22}}>
-              <span className="hsv-big-logo"><ShieldCheck size={26}/></span>
-              <div><span>KUNDENPORTALE</span><h2>Deine Kunden</h2><p>Öffne einen Kunden, um seine Projekte, Dateien und Portalzugänge zu verwalten.</p></div>
-            </div>
-            <div className="hive-portal-customer-grid" aria-label="Kundenportale">
-              {customers.map((customer)=>{
-                const customerProjects=projects.filter((project)=>project.customer_id===customer.id);
-                const customerFiles=portal.files.filter((file)=>file.customer_id===customer.id);
-                return <button key={customer.id} type="button" onClick={()=>openPortalScope(customer.id)}>
-                  <span className="hive-portal-customer-avatar">{customerName(customer).charAt(0).toUpperCase()}</span>
-                  <strong>{customerName(customer)}</strong>
-                  <small>{customerProjects.length} {customerProjects.length===1?'Projekt':'Projekte'} · {customerFiles.length} {customerFiles.length===1?'Datei':'Dateien'}</small>
-                  <span className="hive-portal-card-link">Kundenbereich öffnen <ArrowUpRight size={15}/></span>
-                </button>;
-              })}
-              {!customers.length && <p className="hsv-empty">Noch keine Kunden. Erstelle zuerst eine Kundenkarte.</p>}
-            </div>
-            {canAdmin && <section className="hive-portal-requests-overview">
+            <section className="hive-portal-directory" aria-label="Kundenportale">
+              <div className="hive-portal-directory-top">
+                <div><h2>Kunden <span>{customers.length}</span></h2><p>Wähle einen Kunden, um sein Portal und seine Projekte zu verwalten.</p></div>
+                <label className="hive-portal-directory-search"><Search size={17} aria-hidden="true"/><input type="search" aria-label="Kundenportale durchsuchen" placeholder="Kunden oder Projekt suchen" value={portalQuery} onChange={(event)=>setPortalQuery(event.target.value)}/></label>
+              </div>
+              <div className="hive-portal-directory-filters" role="group" aria-label="Portalzugang filtern">
+                <button type="button" className={portalAccessFilter==='all'?'is-active':''} aria-pressed={portalAccessFilter==='all'} onClick={()=>setPortalAccessFilter('all')}>Alle <span>{portalDirectory.length}</span></button>
+                <button type="button" className={portalAccessFilter==='active'?'is-active':''} aria-pressed={portalAccessFilter==='active'} onClick={()=>setPortalAccessFilter('active')}>Freigegeben <span>{portalDirectory.filter((item)=>item.hasAccess).length}</span></button>
+                <button type="button" className={portalAccessFilter==='inactive'?'is-active':''} aria-pressed={portalAccessFilter==='inactive'} onClick={()=>setPortalAccessFilter('inactive')}>Ohne Zugang <span>{portalDirectory.filter((item)=>!item.hasAccess).length}</span></button>
+              </div>
+              <div className="hive-portal-directory-table">
+                <div className="hive-portal-directory-columns" aria-hidden="true"><span>KUNDE</span><span>PROJEKTE</span><span>DATEIEN</span><span>PORTAL</span><span/></div>
+                {visiblePortalDirectory.map(({customer,customerProjects,customerFiles,hasAccess})=><button className="hive-portal-directory-row" key={customer.id} type="button" onClick={()=>openPortalScope(customer.id)} aria-label={`${customerName(customer)} öffnen`}>
+                  <span className="hive-portal-directory-identity"><span className="hive-portal-directory-avatar">{customerName(customer).charAt(0).toUpperCase()}</span><span className="hive-portal-directory-name"><strong>{customerName(customer)}</strong><small>{customer.email || customer.contact_name || 'Keine E-Mail hinterlegt'}</small></span></span>
+                  <span className="hive-portal-directory-count">{customerProjects.length} <small>{customerProjects.length===1?'Projekt':'Projekte'}</small></span>
+                  <span className="hive-portal-directory-count">{customerFiles.length} <small>{customerFiles.length===1?'Datei':'Dateien'}</small></span>
+                  <span className={`hive-portal-directory-status ${hasAccess?'is-live':''}`}><span/>{hasAccess?'Freigegeben':'Ohne Zugang'}</span>
+                  <ArrowUpRight className="hive-portal-directory-arrow" size={17} aria-hidden="true"/>
+                </button>)}
+                {!visiblePortalDirectory.length && <div className="hive-portal-directory-empty">{customers.length ? 'Keine passenden Kunden gefunden.' : 'Noch keine Kunden. Erstelle zuerst eine Kundenkarte.'}</div>}
+              </div>
+            </section>
+            {canAdmin && portal.requests.length>0 && <section className="hive-portal-requests-overview">
               <div className="hsv-rowtop"><strong>Kundenanfragen</strong></div>
               <div className="hsv-table">{portal.requests.length ? portal.requests.map((item)=><div key={item.id}>
                 <span className="hsv-letter"><Mail size={16}/></span>

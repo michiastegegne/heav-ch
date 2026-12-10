@@ -1,0 +1,173 @@
+.hsv.hive-system-app .hive-portal-directory {
+  overflow:hidden;
+  border:1px solid var(--ui-border);
+  border-radius:16px;
+  background:var(--ui-card);
+  color:var(--ui-foreground);
+}
+.hive-portal-directory-top {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:24px;
+  padding:23px 24px 20px;
+}
+.hive-portal-directory-top h2 {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:0;
+  font-size:18px;
+  font-weight:650;
+  letter-spacing:-.025em;
+}
+.hive-portal-directory-top h2 span {
+  display:inline-grid;
+  place-items:center;
+  min-width:25px;
+  height:25px;
+  padding:0 6px;
+  border-radius:8px;
+  background:var(--ui-muted);
+  color:var(--ui-muted-foreground);
+  font-size:12px;
+  letter-spacing:0;
+}
+.hive-portal-directory-top p {
+  margin:5px 0 0;
+  color:var(--ui-muted-foreground);
+  font-size:12px;
+  line-height:1.5;
+}
+.hive-portal-directory-search {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex:0 1 320px;
+  min-width:200px;
+  min-height:40px;
+  padding:0 13px;
+  border:1px solid var(--ui-border);
+  border-radius:10px;
+  color:var(--ui-muted-foreground);
+  background:var(--ui-background);
+}
+.hive-portal-directory-search:focus-within {border-color:var(--ui-muted-foreground)}
+.hive-portal-directory-search svg {flex:none}
+.hive-portal-directory-search input {
+  width:100%;
+  min-width:0;
+  border:0;
+  outline:0;
+  background:transparent;
+  color:var(--ui-foreground);
+  font-size:12px;
+}
+.hive-portal-directory-search input::placeholder {color:var(--ui-muted-foreground)}
+.hive-portal-directory-filters {
+  display:flex;
+  gap:5px;
+  overflow-x:auto;
+  padding:0 24px 17px;
+}
+.hsv.hive-system-app .hive-portal-directory-filters button {
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  flex:none;
+  padding:7px 11px;
+  border:1px solid transparent;
+  border-radius:8px;
+  background:transparent;
+  color:var(--ui-muted-foreground);
+  font-size:12px;
+}
+.hsv.hive-system-app .hive-portal-directory-filters button:hover,
+.hsv.hive-system-app .hive-portal-directory-filters button.is-active {
+  background:var(--ui-muted);
+  color:var(--ui-foreground);
+}
+.hive-portal-directory-filters button span {font-size:11px;opacity:.7}
+.hive-portal-directory-columns,
+.hsv.hive-system-app .hive-portal-directory-row {
+  display:grid;
+  grid-template-columns:minmax(220px,1fr) 110px 100px 142px 20px;
+  align-items:center;
+  gap:18px;
+  padding-left:24px;
+  padding-right:24px;
+}
+.hive-portal-directory-columns {
+  min-height:36px;
+  border-top:1px solid var(--ui-border);
+  background:var(--ui-background);
+  color:var(--ui-muted-foreground);
+  font-size:10px;
+  font-weight:650;
+  letter-spacing:.09em;
+}
+.hsv.hive-system-app .hive-portal-directory-row {
+  width:100%;
+  min-height:70px;
+  padding-top:11px;
+  padding-bottom:11px;
+  border:0;
+  border-top:1px solid var(--ui-border);
+  border-radius:0;
+  background:transparent;
+  color:var(--ui-foreground);
+  text-align:left;
+  cursor:pointer;
+}
+.hsv.hive-system-app .hive-portal-directory-row:hover {background:var(--ui-muted)}
+.hsv.hive-system-app .hive-portal-directory-row:focus-visible {outline:2px solid var(--ui-foreground);outline-offset:-3px}
+.hive-portal-directory-identity {display:flex;align-items:center;gap:12px;min-width:0}
+.hive-portal-directory-avatar {
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:38px;
+  height:38px;
+  border:1px solid var(--ui-border);
+  border-radius:11px;
+  background:var(--ui-background);
+  color:var(--ui-foreground);
+  font-size:13px;
+  font-weight:650;
+}
+.hive-portal-directory-name {display:block;min-width:0}
+.hive-portal-directory-name strong,
+.hive-portal-directory-name small {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hive-portal-directory-name strong {font-size:13px;font-weight:600}
+.hive-portal-directory-name small {margin-top:3px;color:var(--ui-muted-foreground);font-size:11px}
+.hive-portal-directory-count {font-size:13px;font-weight:600;white-space:nowrap}
+.hive-portal-directory-count small {font-size:11px;font-weight:400;color:var(--ui-muted-foreground)}
+.hive-portal-directory-status {display:inline-flex;align-items:center;gap:7px;font-size:11px;color:var(--ui-muted-foreground);white-space:nowrap}
+.hive-portal-directory-status>span {width:7px;height:7px;border-radius:50%;background:var(--ui-muted-foreground);opacity:.5}
+.hive-portal-directory-status.is-live {color:var(--ui-foreground)}
+.hive-portal-directory-status.is-live>span {background:#46ad76;opacity:1}
+.hive-portal-directory-arrow {color:var(--ui-muted-foreground)}
+.hive-portal-directory-empty {padding:28px 24px;border-top:1px solid var(--ui-border);font-size:13px;color:var(--ui-muted-foreground)}
+@media(max-width:850px) {
+  .hive-portal-directory-columns,.hsv.hive-system-app .hive-portal-directory-row {grid-template-columns:minmax(180px,1fr) 84px 80px 118px 18px;gap:10px}
+  .hive-portal-directory-count small {display:none}
+}
+@media(max-width:650px) {
+  .hive-portal-directory-top {align-items:stretch;flex-direction:column;gap:15px;padding:19px 17px 15px}
+  .hive-portal-directory-search {flex:auto;min-width:0;width:100%}
+  .hive-portal-directory-filters {padding:0 17px 14px}
+  .hive-portal-directory-columns {display:none}
+  .hsv.hive-system-app .hive-portal-directory-row {
+    position:relative;
+    grid-template-columns:1fr 1fr;
+    gap:9px 12px;
+    min-height:105px;
+    padding:14px 17px;
+  }
+  .hive-portal-directory-identity {grid-column:1/-1;padding-right:22px}
+  .hive-portal-directory-count {padding-left:50px;font-size:12px}
+  .hive-portal-directory-count small {display:inline}
+  .hive-portal-directory-status {grid-column:1/-1;padding-left:50px}
+  .hive-portal-directory-arrow {position:absolute;right:17px;top:27px}
+  .hive-portal-directory-empty {padding:22px 17px}
+}
