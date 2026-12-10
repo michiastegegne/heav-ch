@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+import { heavEmailAssets, htmlFromText, renderHeavEmail } from "../_shared/email-brand.ts";
 
 const validMailbox = (value: unknown) => typeof value === "string" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.trim());
-const escapeHtml = (value: unknown) => String(value ?? "").replace(/[&<>\"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char] || char));
 import { assertWorkspaceEmailAllowed, applyEmailTemplate, loadEmailTemplate, logEmail } from "../_shared/email.ts";
 
 const formatCHF = (rappen: number) => `CHF ${(Number(rappen || 0) / 100).toFixed(2).replace(".", ",")}`;
@@ -59,13 +59,12 @@ Deno.serve(async (request) => {
       const values = { first_name: firstName, invoice_number: reminder.invoice_number, amount: formatCHF(reminder.total_rappen), due_date: reminder.due_date, company_name: reminder.company_name || "HEAV" };
       const subject = applyEmailTemplate(template.subject_template, values);
       const text = applyEmailTemplate(template.text_template, values);
-      const htmlText = text.split(/\n{2,}/u).map((paragraph) => `<p>${escapeHtml(paragraph).replace(/\n/gu, "<br>")}</p>`).join("");
-      const html = `<div style="font-family:Arial,Helvetica,sans-serif;color:#171816;line-height:1.6">${htmlText}</div>`;
+      const html = renderHeavEmail(htmlFromText(text));
       try {
         const response = await fetch("https://api.resend.com/emails", {
           method: "POST",
           headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json", "Idempotency-Key": reminder.idempotency_key },
-          body: JSON.stringify({ from: fromEmail, to: [recipient], reply_to: reminder.sender_email, subject, text, html }),
+          body: JSON.stringify({ from: fromEmail, to: [recipient], reply_to: reminder.sender_email, subject, text, html, attachments:heavEmailAssets }),
         });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(String(payload.message || "Reminder email failed"));

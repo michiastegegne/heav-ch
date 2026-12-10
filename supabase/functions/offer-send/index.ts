@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { assertWorkspaceEmailAllowed, applyEmailTemplate, loadEmailTemplate, logEmail } from "../_shared/email.ts";
+import { heavEmailAssets, heavEmailButton, htmlFromText, renderHeavEmail } from "../_shared/email-brand.ts";
 
 const allowedOrigins = new Set([
   "https://heav.ch",
@@ -10,10 +11,6 @@ const allowedOrigins = new Set([
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const validMailbox = (value: unknown) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
-const esc = (value: unknown) =>
-  String(value || "").replace(/[&<>"']/g, (char) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!
-  );
 const chf = (rappen: number) =>
   new Intl.NumberFormat("de-CH", { style: "currency", currency: "CHF" })
     .format(Number(rappen || 0) / 100);
@@ -190,12 +187,7 @@ export async function handler(request: Request) {
     };
     const subject = applyEmailTemplate(template.subject_template, values);
     const text = applyEmailTemplate(template.text_template, values);
-    const htmlText = text.split(/\n{2,}/u)
-      .map((paragraph) =>
-        `<p style="margin:0 0 20px;line-height:1.55">${esc(paragraph).replace(/\n/gu, "<br>")}</p>`
-      ).join("");
-    const html =
-      `<div style="margin:0;padding:32px 20px;background:#eeeae0;color:#090a08;font-family:Arial,sans-serif"><div style="max-width:620px;margin:0 auto;background:#fffdf8"><div style="padding:24px 28px;background:#090a08;color:#eeeae0;font-size:25px;font-weight:700;letter-spacing:-1px">${esc(settings.business_name)}</div><div style="padding:34px 28px">${htmlText}<p style="margin:28px 0"><a href="${esc(portalLink)}" style="display:inline-block;padding:14px 20px;background:#e8e4dc;color:#090a08;text-decoration:none;font-weight:700">Offerte ansehen</a></p></div></div></div>`;
+    const html = renderHeavEmail(htmlFromText(text) + heavEmailButton("Offerte ansehen", portalLink));
 
     let emailResponse: Response;
     try {
@@ -213,6 +205,7 @@ export async function handler(request: Request) {
           subject,
           text,
           html,
+          attachments: heavEmailAssets,
         }),
       });
     } catch (sendError) {

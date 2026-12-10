@@ -19,6 +19,30 @@ max_frequency = "1m"
 otp_length = 8
 otp_expiry = 3600
 
+[auth.email.template.invite]
+subject = "Deine Einladung zum HEAV Kundenportal"
+content_path = "./supabase/templates/invite.html"
+
+[auth.email.template.magic_link]
+subject = "Dein Anmeldelink für HEAV"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.confirmation]
+subject = "Bestätige deine HEAV E-Mail-Adresse"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Setze dein HEAV Passwort zurück"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.email_change]
+subject = "Bestätige deine neue E-Mail-Adresse"
+content_path = "./supabase/templates/email_change.html"
+
+[auth.email.template.reauthentication]
+subject = "Dein HEAV Bestätigungscode"
+content_path = "./supabase/templates/reauthentication.html"
+
 [auth.mfa.totp]
 enroll_enabled = true
 verify_enabled = true

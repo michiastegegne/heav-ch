@@ -1,9 +1,9 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
 import { assertWorkspaceEmailAllowed } from '../_shared/email.ts';
+import { heavEmailAssets, heavEmailButton, htmlFromText, renderHeavEmail } from '../_shared/email-brand.ts';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const response = (body: Record<string, unknown>, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
-const safe = (value: string) => value.replace(/[&<>"']/g, (char) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]!);
 
 Deno.serve(async (request) => {
   if (request.method !== 'POST') return response({ error:'Method not allowed' }, 405);
@@ -53,13 +53,13 @@ Deno.serve(async (request) => {
     const subject = `Neu in deinem ${brand} Portal: ${files.length>1 ? `${files.length} Dateien` : file.title}`;
     const verb=files.length>1 ? 'wurden' : 'wurde';
     const text = `Hallo\n\n${projectTitle ? `Im Projekt ${projectTitle} ${verb} ` : `In deinem Kundenportal ${verb} `}${detail}.\n\nHier gelangst du zu deinem Portal:\n${link}\n\nLiebe Grüsse\n${settings?.contact_name || brand}`;
-    const html = `<div style="margin:0;padding:32px 20px;background:#101010;color:#f7f7f7;font-family:Arial,sans-serif"><div style="max-width:620px;margin:0 auto;background:#191919;border:1px solid #383838"><div style="padding:24px 28px;background:#090909;color:#ffffff;font-size:25px;font-weight:700;letter-spacing:-1px">${safe(brand)}</div><div style="padding:34px 28px"><p style="font-size:11px;letter-spacing:2px;color:#a5a5a5">KUNDENPORTAL${projectTitle ? ` · ${safe(projectTitle)}` : ''}</p><h1 style="font-size:26px;line-height:1.2;color:#ffffff">Neu in deinem Portal.</h1><p style="font-size:15px;line-height:1.6;color:#d5d5d5">${projectTitle ? `Im Projekt <strong>${safe(projectTitle)}</strong> ${verb} ` : `In deinem Kundenportal ${verb} `}${safe(detail)}.</p><p style="margin:30px 0"><a href="${link}" style="display:inline-block;padding:14px 20px;background:#ffffff;color:#111111;text-decoration:none;font-weight:700;border-radius:6px">Im Portal ansehen →</a></p><p style="color:#a5a5a5;font-size:13px">Liebe Grüsse<br>${safe(settings?.contact_name || brand)}</p></div></div></div>`;
+    const html = renderHeavEmail(htmlFromText(text) + heavEmailButton('Im Portal ansehen',link));
     const sent: string[] = [];
     const failed: string[] = [];
     for (const email of addresses) {
       const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`${ids.slice().sort().join(',')}/${publishedAt}/${email}`));
       const idempotencyKey=`portal-publish-${Array.from(new Uint8Array(digest)).map((byte)=>byte.toString(16).padStart(2,'0')).join('')}`;
-      const res = await fetch('https://api.resend.com/emails', { method:'POST', headers:{ Authorization:`Bearer ${key}`, 'Content-Type':'application/json', 'Idempotency-Key':idempotencyKey }, body:JSON.stringify({ from, to:[email], reply_to:settings?.email || undefined, subject, html, text }) });
+      const res = await fetch('https://api.resend.com/emails', { method:'POST', headers:{ Authorization:`Bearer ${key}`, 'Content-Type':'application/json', 'Idempotency-Key':idempotencyKey }, body:JSON.stringify({ from, to:[email], reply_to:settings?.email || undefined, subject, html, text, attachments:heavEmailAssets }) });
       if (res.ok) sent.push(email);
       else { failed.push(email); console.error('portal-file-notify provider error',res.status,await res.text()); }
     }
