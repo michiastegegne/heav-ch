@@ -29,6 +29,7 @@ async function resolveInvoice(
     .from('invoices')
     .select('id, workspace_id, customer_id, project_id, invoice_number, issue_date, due_date, status, currency, tax_rate, subtotal_rappen, tax_rappen, total_rappen, notes, is_legacy, number_finalized, created_at')
     .eq('id', invoiceId)
+    .is('deleted_at',null)
     .single();
   if (error || !data) throw error || new Error('Invoice not found');
   await assertWorkspaceAllowed(data.workspace_id, supabase);

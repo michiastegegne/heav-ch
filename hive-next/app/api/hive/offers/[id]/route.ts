@@ -49,6 +49,7 @@ async function resolveOffer(
     .from('offers')
     .select('id, workspace_id, customer_id, project_id, offer_number, title, issue_date, valid_until, status, notes, terms, subtotal_rappen, tax_rappen, total_rappen, accepted_at, created_at, updated_at')
     .eq('id', offerId)
+    .is('deleted_at',null)
     .single();
   if (error || !data) throw error || new Error('Offer not found');
   await assertWorkspaceAllowed(data.workspace_id, supabase);

@@ -69,6 +69,7 @@ export async function handler(request: Request) {
     const { data: offer, error: offerError } = await caller.from("offers")
       .select("id,workspace_id,owner_id,customer_id,department_id,offer_number,title,valid_until,status,total_rappen")
       .eq("id", offerId)
+      .is("deleted_at", null)
       .maybeSingle();
     if (offerError) throw offerError;
     if (!offer) return reply({ error: "Offerte nicht gefunden." }, 404, headers);

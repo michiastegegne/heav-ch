@@ -10,7 +10,7 @@ export async function POST(request:Request) {
     await assertWorkspaceAllowed(payload.workspaceId,supabase);
     const {data:files,error:readError}=await supabase.from('customer_files')
       .select('id,workspace_id,customer_id,department_id,project_id,published_at')
-      .eq('workspace_id',payload.workspaceId).in('id',payload.fileIds);
+      .eq('workspace_id',payload.workspaceId).in('id',payload.fileIds).is('deleted_at',null);
     if(readError)throw readError;
     if(!files || files.length!==payload.fileIds.length || files.some((file)=>file.published_at ||
       file.customer_id!==files[0].customer_id || file.department_id!==files[0].department_id || file.project_id!==files[0].project_id)) {
@@ -19,7 +19,7 @@ export async function POST(request:Request) {
     const publishedAt=new Date().toISOString();
     const {data:published,error:updateError}=await supabase.from('customer_files')
       .update({published_at:publishedAt}).eq('workspace_id',payload.workspaceId)
-      .in('id',payload.fileIds).is('published_at',null).select('id,published_at');
+      .in('id',payload.fileIds).is('deleted_at',null).is('published_at',null).select('id,published_at');
     if(updateError)throw updateError;
     if(published?.length!==payload.fileIds.length)return Response.json({error:'Ein Teil der Dateien wurde freigegeben. Bitte Liste neu laden.'},{status:409});
     let notification:{emailSent:number;recipients:number;failed:number;error?:string}|undefined;

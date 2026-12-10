@@ -12,7 +12,7 @@ export async function GET(request:Request) {
     const supabase=await requireHiveDataAccess();
     const {data:document,error:lookupError}=await supabase
       .from(kind === 'invoice' ? 'invoices' : 'offers')
-      .select('workspace_id').eq('id',documentId).maybeSingle();
+      .select('workspace_id').eq('id',documentId).is('deleted_at',null).maybeSingle();
     if(lookupError) throw lookupError;
     if(!document) return Response.json({error:'Dokument nicht gefunden.'},{status:404});
     await assertWorkspaceAllowed(document.workspace_id,supabase);

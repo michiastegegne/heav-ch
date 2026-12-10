@@ -31,6 +31,7 @@ export async function POST(
       .from('invoices')
       .select('workspace_id, customer_id, project_id, invoice_number, tax_rate, notes, number_finalized, status, is_legacy')
       .eq('id', invoiceId)
+      .is('deleted_at',null)
       .single();
     if (invoiceLookupError || !invoice) throw invoiceLookupError || new Error('Invoice not found');
     await assertWorkspaceAllowed(invoice.workspace_id, supabase);

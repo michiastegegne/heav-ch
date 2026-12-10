@@ -1408,6 +1408,7 @@ if (import.meta.main) {
         .from("invoices")
         .select("*, invoice_items(*)")
         .eq("id", invoiceId)
+        .is("deleted_at", null)
         .single();
       if (invoiceError || !storedInvoice) {
         throw invoiceError || new Error("Rechnung nicht gefunden.");
