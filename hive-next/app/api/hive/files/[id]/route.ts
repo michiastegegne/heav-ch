@@ -21,6 +21,7 @@ async function loadFile(
     .from('customer_files')
     .select('id, workspace_id, customer_id, project_id, title, original_filename, storage_bucket, storage_path, preview_blob_path, kind, bytes, mime_type, download_enabled, published_at, expires_at, created_at')
     .eq('id', fileId)
+    .is('deleted_at',null)
     .single();
   if (error || !data) throw error || new Error('File not found');
   await assertWorkspaceAllowed(data.workspace_id, supabase);
@@ -143,23 +144,10 @@ export async function DELETE(
     const supabase = await requireHiveDataAccess();
     const file = await loadFile(supabase, fileId);
 
-    if (file.storage_bucket === 'vercel-blob') {
-      await del(file.storage_path);
-    } else {
-      const { error: storageError } = await supabase.storage
-        .from(file.storage_bucket)
-        .remove([file.storage_path]);
-      if (storageError) throw storageError;
-    }
-
-    const { error } = await supabase
-      .from('customer_files')
-      .delete()
-      .eq('id', fileId)
-      .eq('workspace_id', file.workspace_id);
+    const { error } = await supabase.rpc('crm_set_deleted', {
+      p_id:fileId,p_workspace_id:file.workspace_id,p_kind:'file',p_restore:false,
+    });
     if (error) throw error;
-
-    if (file.preview_blob_path) await del(file.preview_blob_path).catch(() => {});
 
     return new Response(null, { status: 204 });
   } catch (error) {

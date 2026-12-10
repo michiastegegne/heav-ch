@@ -232,6 +232,14 @@ export async function POST(
       return Response.json({ ok: true, invoice: Array.isArray(data) ? data[0] : data });
     }
 
+    if (action.action === 'delete') {
+      const { error } = await supabase.rpc('crm_set_deleted', {
+        p_workspace_id:offer.workspace_id,p_kind:'offer',p_id:offerId,p_restore:false,
+      });
+      if (error) throw error;
+      return Response.json({ ok:true });
+    }
+
     const rpc =
       action.action === 'share' ? 'share_workspace_offer'
       : action.action === 'withdraw' ? 'withdraw_workspace_offer'

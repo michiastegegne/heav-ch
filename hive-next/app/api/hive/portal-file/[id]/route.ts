@@ -20,7 +20,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     if (!/^[0-9a-f-]{36}$/i.test(id)) return Response.json({ error:'Datei nicht gefunden' }, { status:404, headers:cors });
     const { data:file, error } = await supabase.from('customer_files')
       .select('storage_bucket,storage_path,preview_blob_path,download_enabled,published_at,expires_at')
-      .eq('id', id).single();
+      .eq('id', id).is('deleted_at',null).single();
     const params = new URL(request.url).searchParams;
     const isPreview = params.get('preview') === '1' || params.get('thumbnail') === '1';
     if (error || !file || (!file.download_enabled && !isPreview) || !file.published_at || (file.expires_at && new Date(file.expires_at).getTime() <= Date.now())) {

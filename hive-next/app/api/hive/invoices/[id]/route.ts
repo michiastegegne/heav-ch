@@ -124,27 +124,13 @@ export async function DELETE(
     const supabase = await requireHiveDataAccess();
     const invoice = await resolveInvoice(supabase, invoiceId);
 
-    if (invoice.is_legacy) {
-      return Response.json({ error: 'Archivierte Dev-Kopien können nicht gelöscht werden.' }, { status: 409 });
-    }
-
-    const { error } = await supabase.rpc('delete_workspace_invoice_draft', {
-      p_invoice_id: invoiceId,
+    const { error } = await supabase.rpc('crm_set_deleted', {
+      p_id: invoiceId,
+      p_workspace_id: invoice.workspace_id,
+      p_kind: 'invoice',
+      p_restore: false,
     });
-
-    if (error) {
-      const message = String(error.message || '');
-      if (message.includes('only unissued draft invoices')) {
-        return Response.json({ error: 'Nur noch nicht ausgestellte Rechnungsentwürfe können gelöscht werden.' }, { status: 409 });
-      }
-      if (message.includes('issued invoice is immutable')) {
-        return Response.json({ error: 'Ausgestellte Rechnungen sind unveränderlich.' }, { status: 409 });
-      }
-      if (message.includes('send is in progress')) {
-        return Response.json({ error: 'Die Rechnung wird gerade versendet und kann nicht gelöscht werden.' }, { status: 409 });
-      }
-      throw error;
-    }
+    if (error) throw error;
 
     return new Response(null, { status: 204 });
   } catch (error) {

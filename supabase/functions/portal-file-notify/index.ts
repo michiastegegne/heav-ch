@@ -18,7 +18,7 @@ Deno.serve(async (request) => {
     const service = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth:{ persistSession:false } });
     const { data:actor, error:actorError } = await caller.rpc('current_app_user_id');
     if (actorError || !actor) return response({ error:'Authentication required' }, 401);
-    const { data:files, error:fileError } = await service.from('customer_files').select('id,workspace_id,customer_id,department_id,project_id,title,kind,published_at').in('id',ids);
+    const { data:files, error:fileError } = await service.from('customer_files').select('id,workspace_id,customer_id,department_id,project_id,title,kind,published_at').in('id',ids).is('deleted_at',null);
     if (fileError) throw fileError;
     const file=files?.[0];
     if (!file || files.length!==ids.length || !Number.isFinite(Date.parse(publishedAt)) || files.some((item)=>
@@ -26,6 +26,9 @@ Deno.serve(async (request) => {
       item.customer_id!==file.customer_id || item.department_id!==file.department_id || item.project_id!==file.project_id)) return response({ error:'Files are not published together' }, 409);
     const { data:allowed, error:allowedError } = await caller.rpc('is_workspace_member', { p_workspace_id:file.workspace_id, p_required:'admin' });
     if (allowedError || allowed !== true) return response({ error:'Admin-Zugriff erforderlich' }, 403);
+    const {data:customer}=await service.from('customers').select('id').eq('id',file.customer_id).is('deleted_at',null).maybeSingle();
+    if(!customer)return response({error:'Kunde ist im Papierkorb'},409);
+    if(file.project_id){const {data:activeProject}=await service.from('projects').select('id').eq('id',file.project_id).is('deleted_at',null).maybeSingle();if(!activeProject)return response({error:'Projekt ist im Papierkorb'},409);}
     await assertWorkspaceEmailAllowed(service,file.workspace_id);
     const key = Deno.env.get('RESEND_API_KEY');
     const from = Deno.env.get('RESEND_FROM_EMAIL');

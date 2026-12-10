@@ -28,11 +28,16 @@ export async function GET(request: Request) {
     await assertWorkspaceAllowed(workspaceId, supabase);
     const { data, error } = await supabase
       .from('invoices')
-      .select('id, workspace_id, customer_id, project_id, source_offer_id, invoice_number, issue_date, due_date, status, currency, tax_rate, subtotal_rappen, tax_rappen, total_rappen, sent_at, paid_at, is_legacy, number_finalized, created_at, customers(company, contact_name)')
+      .select('id, workspace_id, customer_id, project_id, source_offer_id, invoice_number, issue_date, due_date, status, currency, tax_rate, subtotal_rappen, total_rappen, sent_at, paid_at, is_legacy, number_finalized, created_at, customers!inner(company, contact_name, deleted_at)')
       .eq('workspace_id', workspaceId)
+      .is('deleted_at', null)
+      .is('customers.deleted_at', null)
       .order('issue_date', { ascending: false });
     if (error) throw error;
-    return Response.json({ invoices: data ?? [] }, { headers: { 'Cache-Control': 'private, no-store' } });
+    const {data:archivedProjects,error:projectError}=await supabase.from('projects').select('id').eq('workspace_id',workspaceId).not('deleted_at','is',null);
+    if(projectError) throw projectError;
+    const hidden=new Set((archivedProjects??[]).map(project=>project.id));
+    return Response.json({ invoices: (data ?? []).filter((invoice) => !invoice.project_id || !hidden.has(invoice.project_id)) }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     return jsonError(error);
   }

@@ -137,7 +137,8 @@ type CustomerWorkspaceData = {
   canViewFinance:boolean;
 };
 
-type Tab = 'businesses' | 'overview' | 'customers' | 'projects' | 'invoices' | 'offers' | 'catalog' | 'emails' | 'portal' | 'activity' | 'team' | 'branding';
+type Tab = 'businesses' | 'overview' | 'customers' | 'projects' | 'invoices' | 'offers' | 'catalog' | 'emails' | 'portal' | 'activity' | 'team' | 'branding' | 'trash';
+type TrashItem = {kind:'customer'|'project'|'invoice'|'offer'|'file';id:string;label:string;deletedAt:string};
 type EmailRecipient = {email:string;name:string;cc:string[]};
 type SendConfirmation =
   | {kind:'invoice';item:Invoice;recipient:EmailRecipient;workspaceId:string}
@@ -218,6 +219,8 @@ export default function StudioPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [offers, setOffers] = useState<Offer[]>([]);
+  const [trashItems,setTrashItems] = useState<TrashItem[]>([]);
+  const [trashBusy,setTrashBusy] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
   const [emails, setEmails] = useState<EmailLog[]>([]);
   const [emailTemplates, setEmailTemplates] = useState<EmailTemplateRow[]>([]);
@@ -439,7 +442,7 @@ export default function StudioPage() {
     workspaceRequest.current += 1;
     setNotice(''); setListQuery(''); setListStatus('all');
     setBusy(true); setLoadedWorkspaceId(''); setSecondaryIssues({}); setSecondaryPending(false);
-    setCustomers([]); setProjects([]); setInvoices([]); setOffers([]); setProducts([]);
+    setCustomers([]); setProjects([]); setInvoices([]); setOffers([]); setProducts([]); setTrashItems([]);
     setEmails([]); setEmailTemplates([]); setActivityFeed([]); setTeamInvites([]);
     setPortal({memberships:[], invites:[], requests:[], files:[], reviews:[], activity:[]});
     setPortalCustomerId(''); setPortalProjectId(''); setPortalMobileView('files');
@@ -691,7 +694,14 @@ export default function StudioPage() {
       if (requestId !== workspaceRequest.current || currentWorkspace.current !== workspaceId) return;
       setEmails(emailData.data.emails);
       setEmailTemplates(templateData.data.templates);
-      setPortal(portalData.data);
+      const activeCustomerIds=new Set(customerData.customers.map(customer=>customer.id));
+      const activeProjectIds=new Set(projectData.projects.map(project=>project.id));
+      setPortal({...portalData.data,
+        memberships:portalData.data.memberships.filter(item=>activeCustomerIds.has(item.customer_id)),
+        invites:portalData.data.invites.filter(item=>activeCustomerIds.has(item.customer_id)),
+        files:portalData.data.files.filter(item=>activeCustomerIds.has(item.customer_id)&&(!item.project_id||activeProjectIds.has(item.project_id))),
+        reviews:portalData.data.reviews.filter(item=>activeCustomerIds.has(item.customer_id)),
+      });
       setActivityFeed(activityData.data.activity);
       const issues:Record<string,string>={};
       for (const result of [emailData, templateData, portalData, activityData]) if (result.error) issues[result.module]=result.error;
@@ -705,6 +715,27 @@ export default function StudioPage() {
       if (requestId === workspaceRequest.current && currentWorkspace.current === workspaceId) { setBusy(false); setSecondaryPending(false); }
     }
   }, [workspaces]);
+
+  const loadTrash=useCallback(async (workspaceId:string)=>{
+    if(!workspaceId)return;
+    setTrashBusy(true);
+    try{
+      const data=await requestJson<{items:TrashItem[]}>(`/api/hive/trash?workspace=${encodeURIComponent(workspaceId)}`);
+      if(currentWorkspace.current===workspaceId)setTrashItems(data.items);
+    }catch(error){setNotice(error instanceof Error?error.message:'Papierkorb konnte nicht geladen werden.');}
+    finally{setTrashBusy(false);}
+  },[]);
+  useEffect(()=>{if(tab==='trash'&&activeWorkspaceId)void loadTrash(activeWorkspaceId);},[tab,activeWorkspaceId,loadTrash]);
+
+  async function trashAction(item:TrashItem,action:'restore'|'purge'){
+    if(!activeWorkspaceId)return;
+    if(action==='purge'&&!confirm(`${item.label} endgültig löschen? Das entfernt auch zugehörige Daten und kann nicht rückgängig gemacht werden.`))return;
+    try{
+      await requestJson('/api/hive/trash',{method:'POST',body:JSON.stringify({workspaceId:activeWorkspaceId,kind:item.kind,id:item.id,action})});
+      setSuccess(action==='restore'?'Eintrag wiederhergestellt.':'Eintrag endgültig gelöscht.');
+      await Promise.all([loadTrash(activeWorkspaceId),loadWorkspaceData(activeWorkspaceId)]);
+    }catch(error){setNotice(error instanceof Error?error.message:'Aktion fehlgeschlagen.');}
+  }
 
   useEffect(() => {
     let active=true;
@@ -858,10 +889,10 @@ export default function StudioPage() {
   }
 
   async function deleteCustomer(customer: Customer) {
-    if (!activeWorkspaceId || !confirm(`${customerName(customer)} wirklich löschen?`)) return;
+    if (!activeWorkspaceId || !confirm(`${customerName(customer)} in den Papierkorb verschieben? Projekte, Rechnungen und Dateien bleiben 90 Tage wiederherstellbar.`)) return;
     try {
       await requestJson(`/api/hive/customers/${customer.id}?workspace=${encodeURIComponent(activeWorkspaceId)}`, { method: 'DELETE' });
-      setSuccess('Kunde gelöscht.');
+      setSuccess('Kunde im Papierkorb.');
       await loadWorkspaceData(activeWorkspaceId);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Kunde konnte nicht gelöscht werden.');
@@ -1071,10 +1102,10 @@ export default function StudioPage() {
   }
 
   async function deleteProject(project: Project) {
-    if (!activeWorkspaceId || !confirm(`${project.title} wirklich löschen?`)) return;
+    if (!activeWorkspaceId || !confirm(`${project.title} in den Papierkorb verschieben?`)) return;
     try {
       await requestJson(`/api/hive/projects/${project.id}`, { method: 'DELETE' });
-      setSuccess('Projekt gelöscht.');
+      setSuccess('Projekt im Papierkorb.');
       await loadWorkspaceData(activeWorkspaceId);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Projekt konnte nicht gelöscht werden.');
@@ -1279,10 +1310,10 @@ export default function StudioPage() {
   }
 
   async function deleteInvoice(invoice: Invoice) {
-    if (!confirm(`${invoice.invoice_number} wirklich löschen?`)) return;
+    if (!confirm(`${invoice.invoice_number} in den Papierkorb verschieben?`)) return;
     try {
       await requestJson(`/api/hive/invoices/${invoice.id}`, { method: 'DELETE' });
-      setSuccess('Rechnungsentwurf gelöscht.');
+      setSuccess('Rechnung im Papierkorb.');
       if (activeWorkspaceId) await loadWorkspaceData(activeWorkspaceId);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Rechnung konnte nicht gelöscht werden.');
@@ -1351,7 +1382,7 @@ export default function StudioPage() {
   }
 
   async function offerAction(offer: Offer, action: 'share' | 'withdraw' | 'delete' | 'send', recipient?:EmailRecipient) {
-    if (action === 'delete' && !confirm(`${offer.offer_number} wirklich löschen?`)) return;
+    if (action === 'delete' && !confirm(`${offer.offer_number} in den Papierkorb verschieben?`)) return;
     if (action === 'withdraw' && !confirm(`${offer.offer_number} wirklich zurückziehen?`)) return;
     if (action === 'send' && (offerSendBusyIds.has(offer.id) || !recipient)) return;
 
@@ -1383,7 +1414,7 @@ export default function StudioPage() {
         action === 'share' ? 'Offerte im Kundenportal freigegeben.'
         : action === 'send' ? 'Offerte per E-Mail versendet.'
         : action === 'withdraw' ? 'Offerte zurückgezogen.'
-        : 'Offertenentwurf gelöscht.',
+        : 'Offerte im Papierkorb.',
       );
       if (activeWorkspaceId) await loadWorkspaceData(activeWorkspaceId);
     } catch (error) {
@@ -1815,10 +1846,10 @@ export default function StudioPage() {
   }
 
   async function deletePortalFile(file: PortalFile) {
-    if (!activeWorkspaceId || !confirm(`${file.title} wirklich löschen?`)) return;
+    if (!activeWorkspaceId || !confirm(`${file.title} in den Papierkorb verschieben?`)) return;
     try {
       await requestJson(`/api/hive/files/${file.id}`, { method:'DELETE' });
-      setSuccess('Datei gelöscht.');
+      setSuccess('Datei im Papierkorb.');
       await loadWorkspaceData(activeWorkspaceId);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Datei konnte nicht gelöscht werden.');
@@ -2047,6 +2078,7 @@ export default function StudioPage() {
     ['portal', 'Kundenportale', ShieldCheck] as const,
     ['activity', 'Aktivität', RefreshCw] as const,
     ...(canAdmin ? [['team', 'Team', Users] as const, ['branding', 'Einstellungen', Settings2] as const] : []),
+    ...(canAdmin ? [['trash', 'Papierkorb', Trash2] as const] : []),
   ];
 
   const matchesList = (...values:unknown[]) => values.filter(Boolean).join(' ').toLocaleLowerCase('de-CH').includes(listQuery.toLocaleLowerCase('de-CH').trim());
@@ -2115,6 +2147,8 @@ export default function StudioPage() {
 
         {tab === 'customers' && <CustomerDirectory customers={visibleCustomers} total={customers.length} query={listQuery} onQuery={setListQuery} onCreate={()=>openCustomer()} onOpen={customer=>openPortalScope(customer.id)} onDetails={customer=>void openCustomerWorkspace(customer)} onEdit={openCustomer} onDepartments={customer=>void openDepartments(customer)} onDelete={customer=>void deleteCustomer(customer)}/>}
 
+        {tab === 'trash' && <section className="hive-trash"><div className="hsv-rowtop"><div><strong>Papierkorb</strong><p>Gelöschte Kunden, Projekte, Rechnungen, Offerten und Dateien bleiben 90 Tage wiederherstellbar.</p></div><button className="hsv-outline" onClick={()=>void loadTrash(activeWorkspaceId)} disabled={trashBusy}><RefreshCw size={15}/> Aktualisieren</button></div><div className="hsv-table">{trashItems.map(item=><div key={`${item.kind}:${item.id}`}><span className="hsv-letter"><Trash2 size={16}/></span><span className="hsv-grow"><strong>{item.label}</strong><small>{{customer:'Kunde',project:'Projekt',invoice:'Rechnung',offer:'Offerte',file:'Datei'}[item.kind]} · gelöscht am {new Date(item.deletedAt).toLocaleDateString('de-CH')} · bis {new Date(new Date(item.deletedAt).getTime()+90*86400000).toLocaleDateString('de-CH')}</small></span><div className="hive-record-actions"><button onClick={()=>void trashAction(item,'restore')}>Wiederherstellen</button><button onClick={()=>void trashAction(item,'purge')}><Trash2 size={15}/> Endgültig löschen</button></div></div>)}{!trashItems.length&&<div className="hive-no-results"><Trash2 size={18}/><span>{trashBusy?'Papierkorb wird geladen …':'Papierkorb ist leer.'}</span></div>}</div></section>}
+
         {tab === 'projects' && <>
           <div className="hsv-rowtop">
             <strong>{projects.length} Projekte</strong>
@@ -2157,7 +2191,7 @@ export default function StudioPage() {
             {!invoice.is_legacy && invoice.number_finalized && ['draft','sent','overdue'].includes(invoice.status) && <button aria-label="Rechnung per E-Mail senden" disabled={invoiceSendBusyIds.has(invoice.id) || Boolean(sendPreparing)} aria-busy={invoiceSendBusyIds.has(invoice.id) || sendPreparing === `invoice:${invoice.id}`} onClick={() => void prepareDocumentEmailSend('invoice', invoice)}>{invoiceSendBusyIds.has(invoice.id) ? 'Wird gesendet …' : sendPreparing === `invoice:${invoice.id}` ? 'Prüfe Empfänger …' : 'E-Mail'}</button>}
             {invoice.status === 'draft' && !invoice.is_legacy && !invoice.number_finalized && <button onClick={() => void openInvoiceDraft(invoice)}>Bearbeiten</button>}
             {invoice.status === 'draft' && !invoice.is_legacy && !invoice.number_finalized && <button onClick={() => void invoiceAction(invoice, 'issue')}>Ausstellen</button>}
-            {invoice.status === 'draft' && !invoice.is_legacy && !invoice.number_finalized && <button aria-label="Rechnung löschen" onClick={() => void deleteInvoice(invoice)}><Trash2 size={16}/></button>}
+            <button aria-label="Rechnung löschen" onClick={() => void deleteInvoice(invoice)}><Trash2 size={16}/></button>
             {!invoice.is_legacy && (invoice.status === 'sent' || invoice.status === 'overdue') && <button onClick={() => void invoiceAction(invoice, 'mark_paid')}>Bezahlt</button>}
             {!invoice.is_legacy && invoice.number_finalized && invoice.status !== 'paid' && invoice.status !== 'cancelled' && <button onClick={() => void invoiceAction(invoice, 'cancel')}>Stornieren</button>}
             </div>
@@ -2181,7 +2215,7 @@ export default function StudioPage() {
             {offer.status === 'sent' && <button onClick={() => void offerAction(offer, 'withdraw')}>Zurückziehen</button>}
             {offer.status === 'accepted' && !convertedOfferIds.has(offer.id) && <button onClick={() => void convertOfferToInvoice(offer)}>Rechnung erstellen</button>}
             {offer.status === 'accepted' && convertedOfferIds.has(offer.id) && <small>Rechnung erstellt</small>}
-            {offer.status === 'draft' && <button aria-label="Offerte löschen" onClick={() => void offerAction(offer, 'delete')}><Trash2 size={16}/></button>}
+            <button aria-label="Offerte löschen" onClick={() => void offerAction(offer, 'delete')}><Trash2 size={16}/></button>
             </div>
           </div>)}{!visibleOffers.length && <div className="hive-no-results"><Search size={17}/><span>Keine passenden Einträge.</span><small>{listQuery || listStatus !== 'all' ? 'Passe die Suche oder den Statusfilter an.' : 'Neue Einträge erscheinen hier.'}</small></div>}</div>
         </>}

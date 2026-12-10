@@ -28,7 +28,7 @@ Deno.serve(async(req)=>{
       const auth=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
       const {data:{user}}=await auth.auth.getUser(token);
       if(!user)return reply({error:'Anmeldung ungültig'},401,allowed);
-      const {data:project}=await service.from('projects').select('id,customer_id,department_id,owner_id,title').eq('id',input.projectId).maybeSingle();
+      const {data:project}=await service.from('projects').select('id,customer_id,department_id,owner_id,title,customers!inner(deleted_at)').eq('id',input.projectId).is('deleted_at',null).is('customers.deleted_at',null).maybeSingle();
       if(!project)return reply({error:'Projekt nicht gefunden'},404,allowed);
       const {data:membership}=await service.from('customer_portal_memberships').select('id').eq('user_id',user.id).eq('customer_id',project.customer_id).eq('department_id',project.department_id).eq('status','active').maybeSingle();
       if(!membership)return reply({error:'Kein Zugriff auf dieses Projekt'},403,allowed);
@@ -59,9 +59,9 @@ Deno.serve(async(req)=>{
       const valid=password.length<=128&&equal(await derive(password,bytes(share.password_salt)),bytes(share.password_hash));
       if(!valid){await service.from('gallery_share_attempts').upsert({share_id:share.id,client_key:ipHash,attempts:recent?attempt.attempts+1:1,window_start:recent?attempt.window_start:new Date().toISOString()});return reply({error:'Passwort stimmt nicht.'},401,allowed);}
       if(attempt)await service.from('gallery_share_attempts').delete().eq('share_id',share.id).eq('client_key',ipHash);
-      const {data:project}=await service.from('projects').select('id,title,description,customer_id,department_id').eq('id',share.project_id).maybeSingle();
+      const {data:project}=await service.from('projects').select('id,title,description,customer_id,department_id,customers!inner(deleted_at)').eq('id',share.project_id).is('deleted_at',null).is('customers.deleted_at',null).maybeSingle();
       if(!project||project.customer_id!==share.customer_id||project.department_id!==share.department_id)return reply({error:'Galerie nicht gefunden'},404,allowed);
-      const {data:files,error}=await service.from('customer_files').select('id,title,original_filename,kind,mime_type,storage_bucket,storage_path,preview_blob_path,download_enabled').eq('project_id',share.project_id).eq('customer_id',share.customer_id).eq('department_id',share.department_id).not('published_at','is',null).or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).order('created_at',{ascending:true});
+      const {data:files,error}=await service.from('customer_files').select('id,title,original_filename,kind,mime_type,storage_bucket,storage_path,preview_blob_path,download_enabled').eq('project_id',share.project_id).eq('customer_id',share.customer_id).eq('department_id',share.department_id).is('deleted_at',null).not('published_at','is',null).or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).order('created_at',{ascending:true});
       if(error)throw error;
       const media=[];
       for(const file of files||[]){

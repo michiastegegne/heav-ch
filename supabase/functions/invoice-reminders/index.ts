@@ -31,13 +31,19 @@ Deno.serve(async (request) => {
     const claimedReminders = (reminders || []) as Array<Record<string, any>>;
     const invoiceIds = claimedReminders.map((reminder) => reminder.invoice_id).filter(Boolean);
     const { data: invoiceRows, error: invoiceLookupError } = invoiceIds.length
-      ? await service.from("invoices").select("id, customer_id").in("id", invoiceIds)
+      ? await service.from("invoices").select("id, customer_id, project_id, customers!inner(deleted_at), projects(deleted_at)").in("id", invoiceIds).is("deleted_at", null).is("customers.deleted_at", null)
       : { data: [], error: null };
     if (invoiceLookupError) throw invoiceLookupError;
     const customerByInvoice = new Map((invoiceRows || []).map((invoice) => [invoice.id, invoice.customer_id]));
     let sent = 0;
     let failed = 0;
     for (const reminder of claimedReminders) {
+      const activeInvoice = (invoiceRows || []).find((invoice) => invoice.id === reminder.invoice_id);
+      const project=Array.isArray(activeInvoice?.projects)?activeInvoice.projects[0]:activeInvoice?.projects;
+      if (!activeInvoice || project?.deleted_at) {
+        await service.rpc("complete_invoice_reminder", { p_reminder_id: reminder.reminder_id, p_success: false, p_error: "Record is in trash" });
+        continue;
+      }
       try {
         await assertWorkspaceEmailAllowed(service, reminder.workspace_id);
       } catch {

@@ -62,19 +62,13 @@ export async function DELETE(
       .single();
     if (projectLookupError || !project) throw projectLookupError || new Error('Project not found');
     await assertWorkspaceAllowed(project.workspace_id, supabase);
-    const { error } = await supabase.rpc('delete_workspace_project', {
-      p_project_id: projectId,
+    const { error } = await supabase.rpc('crm_set_deleted', {
+      p_id: projectId,
+      p_workspace_id: project.workspace_id,
+      p_kind: 'project',
+      p_restore: false,
     });
-    if (error) {
-      const message = String(error.message || '');
-      if (message.includes('financial documents')) {
-        return Response.json(
-          { error: 'Projekt hat Rechnungen oder Offerten und kann nicht gelöscht werden.' },
-          { status: 409 },
-        );
-      }
-      throw error;
-    }
+    if (error) throw error;
     return new Response(null, { status: 204 });
   } catch (error) {
     return jsonError(error);
