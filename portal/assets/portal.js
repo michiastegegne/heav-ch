@@ -53,7 +53,8 @@ let previewUrl = null;
 let memberships = [];
 let activeMembership = null;
 let activeCustomerId = null;
-let portalData = { projects: [], invoices: [], files: [], offers: [] };
+let portalUserId = null;
+let portalData = { projects: [], invoices: [], files: [], offers: [], selections: [] };
 let activeOfferId = null;
 
 const esc = (value = "") => String(value).replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[char]);
@@ -115,6 +116,7 @@ function mediaType(file) {
 }
 function renderMedia(files) {
   const media = files.filter((file) => mediaType(file) !== "file");
+  const favorites = new Set(portalData.selections.map((item) => item.file_id));
   mediaSection.hidden = !media.length;
   mediaNav.hidden = !media.length;
   const groups = new Map();
@@ -125,7 +127,7 @@ function renderMedia(files) {
     if (!groups.has(groupId)) groups.set(groupId, {title,items:[]});
     groups.get(groupId).items.push(file);
   }
-  mediaEl.innerHTML = [...groups].map(([projectId, group]) => `<div class="media-group"><div class="media-group-head"><h3>${esc(group.title)}</h3>${projectId !== 'unassigned' ? `<button type="button" class="gallery-share-trigger" data-gallery-project="${esc(projectId)}">Galerie öffnen & teilen ↗</button>` : ''}</div><div class="media-grid">${group.items.map((file) => `<article class="media-card"><button class="media-open" type="button" data-media-id="${esc(file.id)}"><span class="media-art">${mediaType(file) === "image" || file.preview_blob_path ? `<img data-media-thumbnail="${esc(file.id)}" loading="lazy" alt="${esc(file.title)}"/>${mediaType(file) === "video" ? `<span class="media-play media-play-overlay" aria-hidden="true">▶</span>` : ""}` : `<span class="media-play" aria-hidden="true">▶</span>`}</span><span class="media-info"><strong>${esc(file.title)}</strong><small>${mediaType(file) === "video" ? "Film ansehen" : "Foto ansehen"}</small></span></button></article>`).join("")}</div></div>`).join("");
+  mediaEl.innerHTML = [...groups].map(([projectId, group]) => `<div class="media-group"><div class="media-group-head"><h3>${esc(group.title)}</h3>${projectId !== 'unassigned' ? `<button type="button" class="gallery-share-trigger" data-gallery-project="${esc(projectId)}">Galerie öffnen & teilen ↗</button>` : ''}</div><div class="media-grid">${group.items.map((file) => `<article class="media-card"><button class="media-open" type="button" data-media-id="${esc(file.id)}"><span class="media-art">${mediaType(file) === "image" || file.preview_blob_path ? `<img data-media-thumbnail="${esc(file.id)}" loading="lazy" alt="${esc(file.title)}"/>${mediaType(file) === "video" ? `<span class="media-play media-play-overlay" aria-hidden="true">▶</span>` : ""}` : `<span class="media-play" aria-hidden="true">▶</span>`}</span><span class="media-info"><strong>${esc(file.title)}</strong><small>${mediaType(file) === "video" ? "Film ansehen" : "Foto ansehen"}</small></span></button>${mediaType(file)==='image'?`<button class="media-favorite ${favorites.has(file.id)?'is-selected':''}" type="button" data-select-file="${esc(file.id)}" aria-pressed="${favorites.has(file.id)}">${favorites.has(file.id)?'♥ Ausgewählt':'♡ Auswählen'}</button>`:''}</article>`).join("")}</div></div>`).join("");
   const observer = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
@@ -136,6 +138,46 @@ function renderMedia(files) {
     }
   }, { rootMargin:"200px" });
   mediaEl.querySelectorAll("[data-media-thumbnail]").forEach((image) => observer.observe(image));
+}
+function updateFavoriteControls() {
+  const favorites = new Set(portalData.selections.map((item) => item.file_id));
+  for (const button of mediaEl.querySelectorAll("[data-select-file]")) {
+    const selected = favorites.has(button.dataset.selectFile);
+    button.classList.toggle("is-selected", selected);
+    button.setAttribute("aria-pressed", String(selected));
+    button.textContent = selected ? "♥ Ausgewählt" : "♡ Auswählen";
+  }
+  const viewer = document.querySelector("#media-favorite");
+  const file = activeMedia[activeMediaIndex];
+  const selected = Boolean(file && favorites.has(file.id));
+  viewer.classList.toggle("is-selected", selected);
+  viewer.setAttribute("aria-pressed", String(selected));
+  viewer.textContent = selected ? "♥ Ausgewählt" : "♡ Auswählen";
+}
+async function toggleFavorite(fileId, button) {
+  const file = portalData.files.find((item) => item.id === fileId);
+  if (!file || mediaType(file) !== "image" || !activeMembership || !portalUserId) return;
+  button.disabled = true;
+  try {
+    const selected = portalData.selections.some((item) => item.file_id === fileId);
+    const result = selected
+      ? await supabase.from("customer_file_selections").delete().eq("file_id", fileId).eq("user_id", portalUserId)
+      : await supabase.from("customer_file_selections").insert({
+          file_id: fileId,
+          workspace_id: file.workspace_id,
+          customer_id: activeMembership.customer_id,
+          user_id: portalUserId,
+        });
+    if (result.error) throw result.error;
+    portalData.selections = selected
+      ? portalData.selections.filter((item) => item.file_id !== fileId)
+      : [...portalData.selections, { file_id: fileId }];
+    updateFavoriteControls();
+  } catch (error) {
+    alert(error.message || "Bildauswahl konnte nicht gespeichert werden.");
+  } finally {
+    button.disabled = false;
+  }
 }
 function renderFiles(files) {
   const documents = files.filter((file) => mediaType(file) === "file");
@@ -177,6 +219,8 @@ async function showMedia(index) {
   document.querySelector("#media-dialog-project").textContent = project?.title || "DEINE MEDIEN";
   document.querySelector("#media-counter").textContent = mediaType(file) === "image" ? `${index + 1} / ${activeMedia.length}` : file.original_filename;
   document.querySelector("#media-download").hidden = !file.download_enabled;
+  document.querySelector("#media-favorite").hidden = mediaType(file) !== "image";
+  updateFavoriteControls();
   document.querySelector("#media-prev").hidden = document.querySelector("#media-next").hidden = mediaType(file) !== "image" || activeMedia.length < 2;
   const loadingMessage = document.createElement("p"); loadingMessage.textContent = "Medium wird geladen …";
   mediaStage.append(loadingMessage);
@@ -214,14 +258,15 @@ async function showMedia(index) {
 async function loadCustomerData(membership) {
   const customerId = membership.customer_id;
   const departmentId = membership.department_id;
-  const [projects, invoices, files, offers] = await Promise.all([
+  const [projects, invoices, files, offers, selections] = await Promise.all([
     supabase.from("projects").select("id,title,description,status,start_date,due_date").eq("customer_id", customerId).eq("department_id", departmentId).order("created_at", { ascending: false }),
     supabase.from("invoices").select("id,invoice_number,due_date,total_rappen,status").eq("customer_id", customerId).eq("department_id", departmentId).order("issue_date", { ascending: false }),
-    supabase.from("customer_files").select("id,project_id,title,original_filename,storage_bucket,storage_path,preview_blob_path,kind,download_enabled").eq("customer_id", customerId).eq("department_id", departmentId).order("published_at", { ascending: false }),
+    supabase.from("customer_files").select("id,workspace_id,project_id,title,original_filename,storage_bucket,storage_path,preview_blob_path,kind,download_enabled").eq("customer_id", customerId).eq("department_id", departmentId).order("published_at", { ascending: false }),
     supabase.from("offers").select("id,offer_number,title,valid_until,status,notes,terms,total_rappen,accepted_at,offer_items(id,position,description,quantity,unit_price_rappen)").eq("customer_id", customerId).eq("department_id", departmentId).order("issue_date", { ascending: false }),
+    supabase.from('customer_file_selections').select('file_id').eq('customer_id',customerId).eq('user_id',portalUserId),
   ]);
-  [projects, invoices, files, offers].forEach((result) => { if (result.error) throw result.error; });
-  return { projects: projects.data || [], invoices: invoices.data || [], files: files.data || [], offers: offers.data || [] };
+  [projects, invoices, files, offers, selections].forEach((result) => { if (result.error) throw result.error; });
+  return { projects: projects.data || [], invoices: invoices.data || [], files: files.data || [], offers: offers.data || [], selections: selections.data || [] };
 }
 function renderCustomerData(data) {
   portalData = data;
@@ -327,6 +372,7 @@ async function loadPortal() {
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !sessionData.session) { window.location.replace(`/login/?next=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`); return; }
   const userId = sessionData.session.user.id;
+  portalUserId = userId;
   const { data: access, error: accessError } = await supabase.from("customer_portal_memberships").select("id,customer_id,department_id,role").eq("user_id", userId).eq("status", "active");
   if (accessError) throw accessError;
   const departmentIds = (access || []).map((membership) => membership.department_id).filter(Boolean);
@@ -376,6 +422,8 @@ async function loadPortal() {
     } finally { button.disabled = false; }
   });
   mediaEl.addEventListener("click", (event) => {
+    const favorite=event.target.closest('[data-select-file]');
+    if(favorite){void toggleFavorite(favorite.dataset.selectFile,favorite);return;}
     const gallery = event.target.closest('[data-gallery-project]');
     if(gallery){void openGalleryShare(gallery.dataset.galleryProject);return;}
     const button = event.target.closest("[data-media-id]");
@@ -391,6 +439,7 @@ async function loadPortal() {
   document.querySelector("#media-prev").addEventListener("click", () => void showMedia((activeMediaIndex - 1 + activeMedia.length) % activeMedia.length));
   document.querySelector("#media-next").addEventListener("click", () => void showMedia((activeMediaIndex + 1) % activeMedia.length));
   document.querySelector("#media-download").addEventListener("click", async (event) => { const file = activeMedia[activeMediaIndex]; if (!file) return; event.currentTarget.disabled = true; try { await downloadFile(file); } catch(error) { alert(error.message || "Download fehlgeschlagen."); } finally { event.currentTarget.disabled = false; } });
+  document.querySelector('#media-favorite').addEventListener('click',(event)=>{const file=activeMedia[activeMediaIndex];if(file)void toggleFavorite(file.id,event.currentTarget);});
   mediaDialog.addEventListener("keydown", (event) => { if (event.key === "ArrowRight" && activeMedia.length > 1) void showMedia((activeMediaIndex + 1) % activeMedia.length); if (event.key === "ArrowLeft" && activeMedia.length > 1) void showMedia((activeMediaIndex - 1 + activeMedia.length) % activeMedia.length); });
   filesEl.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-file-id]");
