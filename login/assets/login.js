@@ -79,12 +79,8 @@ if (!isBackendConfigured()) {
     button.disabled = true;
     setLoginLoading(true);
     const email = new FormData(form).get("email").trim().toLowerCase();
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: {
-        emailRedirectTo: `${window.location.origin}/login/${returnPath ? `?next=${encodeURIComponent(returnPath)}` : ""}`,
-        shouldCreateUser: false,
-      },
+    const { error } = await supabase.functions.invoke("portal-request-login", {
+      body: { email, next: returnPath || "/client/" },
     });
     if (error) {
       message.textContent = "Die Anmeldung konnte nicht gestartet werden. Bitte versuche es später erneut.";
@@ -93,7 +89,7 @@ if (!isBackendConfigured()) {
       return;
     }
     message.className = "form-message success is-dispatch-success";
-    message.innerHTML = successMarkup("Anmeldelink gesendet", "Prüfe dein Postfach. Dein sicherer Link ist unterwegs.");
+    message.innerHTML = successMarkup("E-Mail prüfen", "Wenn dein Zugang freigeschaltet ist, ist dein sicherer HEAV-Link unterwegs.");
     button.disabled = false;
     setLoginLoading(false);
   });
