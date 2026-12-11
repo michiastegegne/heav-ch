@@ -75,6 +75,24 @@ Deno.serve(async (request) => {
       return reply({ error: "Der HEAV-Mailversand ist gerade nicht verfügbar." }, 503, headers);
     }
     const service = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const cooldownSince = new Date(Date.now() - 60_000).toISOString();
+    const clientIp = request.headers.get("cf-connecting-ip") || "";
+    const ipDigest = clientIp
+      ? await crypto.subtle.digest("SHA-256", new TextEncoder().encode(clientIp))
+      : null;
+    const ipRateKey = ipDigest
+      ? `portal-login-ip:${Array.from(new Uint8Array(ipDigest), (byte) => byte.toString(16).padStart(2, "0")).join("")}`
+      : null;
+    if (ipRateKey) {
+      const { data: recentFromIp, error: ipLimitError } = await service.from("email_delivery_logs")
+        .select("id")
+        .eq("template_key", "portal_login")
+        .eq("idempotency_key", ipRateKey)
+        .gte("created_at", cooldownSince)
+        .limit(3);
+      if (ipLimitError) throw ipLimitError;
+      if ((recentFromIp || []).length >= 3) return reply(genericReply, 200, headers);
+    }
     const user = await findAuthUserByEmail(service, email);
     if (!user) return reply(genericReply, 200, headers);
 
@@ -97,7 +115,6 @@ Deno.serve(async (request) => {
     await assertWorkspaceEmailAllowed(service, workspaceId);
 
     // A per-address cooldown limits accidental duplicate delivery and abuse.
-    const cooldownSince = new Date(Date.now() - 60_000).toISOString();
     const { data: recentMail, error: recentMailError } = await service.from("email_delivery_logs")
       .select("id")
       .eq("template_key", "portal_login")
@@ -134,6 +151,7 @@ Deno.serve(async (request) => {
       text_body: "Ein sicherer HEAV-Anmeldelink wurde erstellt und versendet.",
       provider_id: response.ok ? providerResult.id || null : null,
       error_message: response.ok ? null : String(providerResult.message || "E-Mail konnte nicht gesendet werden."),
+      idempotency_key: ipRateKey,
     });
     if (!response.ok) {
       console.error("HEAV login email provider rejected request", response.status);
