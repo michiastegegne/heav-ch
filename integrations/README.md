@@ -1,5 +1,7 @@
 # Lightroom Classic × HEAV
 
+Das installierte Adobe Lightroom (Cloud) unterstützt dieses Classic-Zusatzmodul nicht. Die Fotoauswahl im HEAV-Kundenportal und die CSV-Auswahlliste funktionieren unabhängig davon. Die CSV enthält je Bild einen Suchbegriff, mit dem es sich in Lightroom (Cloud) finden lässt. Eine automatische Rückschreibung in die Cloud-App benötigt eine Adobe-Partnerintegration; die Adobe-API ist nicht frei für beliebige Apps zugänglich.
+
 1. Den Ordner `HEAV Lightroom.lrplugin` in Lightroom Classic über **Datei → Zusatzmodul-Manager → Hinzufügen** installieren.
 2. Fotos auswählen und **Bibliothek → Zusatzmoduloptionen → HEAV: Fotos für Portal exportieren** nutzen. Die JPEGs enthalten eine dauerhafte Lightroom-ID im Namen. Die Originaldateien bleiben unverändert.
 3. Im HEAV CRM das Kundenprojekt öffnen, die JPEGs als Bilder hochladen und veröffentlichen. Der Kunde kann sie im Portal auswählen.
