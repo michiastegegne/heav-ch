@@ -6,6 +6,23 @@ import './shared-portal.css';
 type Project={id:string;title:string;status:string;start_date:string|null;due_date:string|null;lightroom_album_url:string|null};
 type Invoice={id:string;invoice_number:string;project_id:string|null;status:string;due_date:string;total_rappen:number;hasPdf:boolean};
 type Item={description:string;quantity:number;unit_price_rappen:number;position:number};
+type OfferLine = { description:string; quantity:number; unit_price_rappen:number; position:number };
+function groupOfferItems<T extends OfferLine>(items: T[]) {
+  const groups: { name:string; items:{item:T; label:string; amount:number}[]; total:number }[] = [];
+  for (const item of [...items].sort((a,b)=>a.position-b.position)) {
+    const raw = item.description.trim();
+    const match = raw.match(/^(?:\d{2}\s+)?(Pre[- ]Production|Post[- ]Production|Production)\s*[·:–—|]\s*(.+)$/i)
+      || raw.match(/^\d{2}\s+([^·]+?)\s*·\s*(.+)$/);
+    const name = match ? match[1].trim() : '';
+    const label = match ? match[2].trim() : raw;
+    const amount = Math.round(Number(item.quantity)*Number(item.unit_price_rappen));
+    let group=groups[groups.length-1];
+    if (!group || group.name!==name) { group={name,items:[],total:0}; groups.push(group); }
+    group.items.push({item,label,amount}); group.total+=amount;
+  }
+  return groups;
+}
+
 type Offer={id:string;offer_number:string;project_id:string|null;title:string;status:string;valid_until:string;accepted_at:string|null;total_rappen:number;notes:string|null;terms:string|null;offer_items:Item[]};
 type File={id:string;project_id:string|null;title:string;original_filename:string;kind:string;mime_type:string;download_enabled:boolean};
 type Portal={customer:string;department:string;expiresAt:string;projects:Project[];invoices:Invoice[];offers:Offer[];files:File[]};
@@ -120,7 +137,7 @@ export default function SharedPortal({id}:{id:string}){
     <nav aria-label="Abschnitte">{[['projekte','Projekte'],['medien','Medien'],['offerten','Offerten'],['rechnungen','Rechnungen'],['dateien','Dateien']].map(([anchor,label])=><button key={anchor} type="button" onClick={()=>document.getElementById(anchor)?.scrollIntoView({behavior:'smooth'})}>{label}</button>)}</nav>
     <section id="projekte"><div className="share-section-head"><span>PROJEKTE</span><h2>Aktuelle Arbeit</h2></div>{data.projects.length?<div className="share-projects">{data.projects.map(project=><article key={project.id}><small>{projectLabels[project.status]||project.status}</small><h3>{project.title}</h3>{allowedLightroom(project.lightroom_album_url)&&<a href={allowedLightroom(project.lightroom_album_url)} target="_blank" rel="noopener noreferrer">Lightroom-Galerie öffnen ↗</a>}</article>)}</div>:<p className="share-empty">Noch keine Projekte sichtbar.</p>}</section>
     <section id="medien"><div className="share-section-head"><span>DEINE MEDIEN</span><h2>Filme & Galerien</h2></div>{media.length?<div className="share-media-grid">{media.map(file=><Thumbnail key={file.id} file={file} id={id} token={token} onOpen={item=>void openFile(item)}/>)}</div>:<p className="share-empty">Noch keine Medien veröffentlicht.</p>}</section>
-    <section id="offerten"><div className="share-section-head"><span>OFFERTEN</span><h2>Deine Offerten</h2></div>{data.offers.length?data.offers.map(offer=><article className="share-record" id={`offer-${offer.id}`} key={offer.id}><div className="share-record-top"><div><small>{offer.offer_number} · gültig bis {date(offer.valid_until)}</small><h3>{offer.title}</h3></div><span>{offer.status==='sent'&&!canAccept(offer)?'Abgelaufen':offerLabels[offer.status]}</span></div>{offer.notes&&<p>{offer.notes}</p>}{[...offer.offer_items].sort((a,b)=>a.position-b.position).map((item,index)=><div className="share-line" key={index}><span>{item.description} · {item.quantity} × {money(item.unit_price_rappen)}</span></div>)}<div className="share-total">Total <strong>{money(offer.total_rappen)}</strong></div>{offer.terms&&<details className="share-terms"><summary>Weitere Informationen und Bedingungen</summary><p>{offer.terms}</p></details>}<div className="share-offer-actions">
+    <section id="offerten"><div className="share-section-head"><span>OFFERTEN</span><h2>Deine Offerten</h2></div>{data.offers.length?data.offers.map(offer=><article className="share-record" id={`offer-${offer.id}`} key={offer.id}><div className="share-record-top"><div><small>{offer.offer_number} · gültig bis {date(offer.valid_until)}</small><h3>{offer.title}</h3></div><span>{offer.status==='sent'&&!canAccept(offer)?'Abgelaufen':offerLabels[offer.status]}</span></div>{offer.notes&&<p>{offer.notes}</p>}{groupOfferItems(offer.offer_items).map((group,index)=><div className="share-offer-group" key={index}>{group.name&&<div className="share-offer-group-head"><strong>{group.name}</strong><strong>{money(group.total)}</strong></div>}{group.items.map(({item,label,amount})=><div className="share-line share-offer-line" key={item.position}><div><span>{label}</span><small>{item.quantity} × {money(item.unit_price_rappen)}</small></div><strong>{money(amount)}</strong></div>)}</div>)}<div className="share-total">Total <strong>{money(offer.total_rappen)}</strong></div>{offer.terms&&<details className="share-terms"><summary>Weitere Informationen und Bedingungen</summary><p>{offer.terms}</p></details>}<div className="share-offer-actions">
       <button type="button" disabled={!!busy} onClick={()=>void downloadOffer(offer)}>PDF herunterladen</button>
       {canAccept(offer)&&<button className="share-primary" type="button" disabled={!!busy} onClick={()=>{setSelectedOffer(offer);setOfferError('');confirmDialog.current?.showModal();}}>Offerte annehmen</button>}
       {offer.status==='accepted'&&<small role="status">Offerte angenommen{offer.accepted_at?` am ${date(offer.accepted_at)}`:''}</small>}

@@ -98,12 +98,28 @@ function renderProjects(projects) {
 function renderInvoices(invoices) {
   invoicesEl.innerHTML = invoices.length ? invoices.map((invoice) => `<article class="record"><div><strong>${esc(invoice.invoice_number)}</strong><small>Fällig ${date(invoice.due_date)} · ${chf(invoice.total_rappen)}</small><div class="portal-document-actions"><button class="text-button" type="button" data-invoice-preview="${esc(invoice.id)}">Vorschau</button><button class="text-button" type="button" data-invoice-download="${esc(invoice.id)}">PDF herunterladen</button></div></div><span class="status ${esc(invoice.status)}">${esc(status(invoice.status))}</span></article>`).join("") : empty("Für dieses Kundenkonto sind aktuell keine Rechnungen freigegeben.");
 }
+function groupOfferItems(items) {
+  const groups = [];
+  for (const item of [...items].sort((a,b)=>a.position-b.position)) {
+    const raw = item.description.trim();
+    const match = raw.match(/^(?:\d{2}\s+)?(Pre[- ]Production|Post[- ]Production|Production)\s*[·:–—|]\s*(.+)$/i)
+      || raw.match(/^\d{2}\s+([^·]+?)\s*·\s*(.+)$/);
+    const name = match ? match[1].trim() : '';
+    const label = match ? match[2].trim() : raw;
+    const amount = Math.round(Number(item.quantity)*Number(item.unit_price_rappen));
+    let group=groups[groups.length-1];
+    if (!group || group.name!==name) { group={name,items:[],total:0}; groups.push(group); }
+    group.items.push({item,label,amount}); group.total+=amount;
+  }
+  return groups;
+}
+
 function renderOffers(offers) {
   offersEl.innerHTML = offers.length ? offers.map((offer) => {
     const items = (offer.offer_items || []).sort((a, b) => a.position - b.position);
     const selected = offer.id === new URLSearchParams(window.location.search).get("offer");
     const isAvailable = offer.status === "sent" && offer.valid_until >= new Date().toISOString().slice(0, 10);
-    return `<article class="offer-card ${selected ? "is-selected" : ""}" id="offer-${esc(offer.id)}"><div class="offer-card-head"><div><span class="eyebrow">OFF ${esc(offer.offer_number)}</span><h3>${esc(offer.title)}</h3><span class="offer-reference">Gültig bis ${date(offer.valid_until)}</span></div><span class="status ${esc(offer.status)}">${esc(status(offer.status))}</span></div>${offer.notes ? `<p>${esc(offer.notes)}</p>` : ""}<div class="offer-items">${items.map((item) => `<div class="offer-item"><span>${esc(item.description)}<small>${esc(item.quantity)} × ${chf(item.unit_price_rappen)}</small></span><strong>${chf(Math.round(Number(item.quantity) * Number(item.unit_price_rappen)))}</strong></div>`).join("")}</div><div class="offer-total"><span>Total inkl. MWST</span><strong>${chf(offer.total_rappen)}</strong></div><details class="offer-terms-details"><summary><span class="offer-info-symbol" aria-hidden="true">i</span> Weitere Informationen und Bedingungen</summary><p class="offer-legal-copy">${esc(offer.terms)}</p></details><div class="offer-actions">${isAvailable ? `<button class="primary-button" type="button" data-accept-offer="${esc(offer.id)}">Offerte annehmen <span aria-hidden="true">↗</span></button>` : offer.status === "accepted" ? `<span class="offer-accepted">Verbindlich angenommen am ${dateTime(offer.accepted_at)}</span>` : ""}</div></article>`;
+    return `<article class="offer-card ${selected ? "is-selected" : ""}" id="offer-${esc(offer.id)}"><div class="offer-card-head"><div><span class="eyebrow">OFF ${esc(offer.offer_number)}</span><h3>${esc(offer.title)}</h3><span class="offer-reference">Gültig bis ${date(offer.valid_until)}</span></div><span class="status ${esc(offer.status)}">${esc(status(offer.status))}</span></div>${offer.notes ? `<p>${esc(offer.notes)}</p>` : ""}<div class="offer-items">${groupOfferItems(items).map(group=>`<div class="offer-group">${group.name ? `<div class="offer-group-head"><strong>${esc(group.name)}</strong><strong>${chf(group.total)}</strong></div>` : ''}${group.items.map(({item,label,amount})=>`<div class="offer-item"><span>${esc(label)}<small>${esc(item.quantity)} × ${chf(item.unit_price_rappen)}</small></span><strong>${chf(amount)}</strong></div>`).join('')}</div>`).join('')}</div><div class="offer-total"><span>Total inkl. MWST</span><strong>${chf(offer.total_rappen)}</strong></div><details class="offer-terms-details"><summary><span class="offer-info-symbol" aria-hidden="true">i</span> Weitere Informationen und Bedingungen</summary><p class="offer-legal-copy">${esc(offer.terms)}</p></details><div class="offer-actions">${isAvailable ? `<button class="primary-button" type="button" data-accept-offer="${esc(offer.id)}">Offerte annehmen <span aria-hidden="true">↗</span></button>` : offer.status === "accepted" ? `<span class="offer-accepted">Verbindlich angenommen am ${dateTime(offer.accepted_at)}</span>` : ""}</div></article>`;
   }).join("") : empty("Aktuell liegt keine Offerte für dieses Kundenkonto vor.");
 }
 function renderFiles(files) {

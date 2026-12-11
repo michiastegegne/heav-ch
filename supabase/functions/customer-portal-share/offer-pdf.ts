@@ -7,6 +7,23 @@ type Offer = {
   offer_items: { description: string; quantity: number; unit_price_rappen: number; position: number }[];
 };
 
+type OfferLine = { description:string; quantity:number; unit_price_rappen:number; position:number };
+function groupOfferItems<T extends OfferLine>(items: T[]) {
+  const groups: { name:string; items:{item:T; label:string; amount:number}[]; total:number }[] = [];
+  for (const item of [...items].sort((a,b)=>a.position-b.position)) {
+    const raw = item.description.trim();
+    const match = raw.match(/^(?:\d{2}\s+)?(Pre[- ]Production|Post[- ]Production|Production)\s*[·:–—|]\s*(.+)$/i)
+      || raw.match(/^\d{2}\s+([^·]+?)\s*·\s*(.+)$/);
+    const name = match ? match[1].trim() : '';
+    const label = match ? match[2].trim() : raw;
+    const amount = Math.round(Number(item.quantity)*Number(item.unit_price_rappen));
+    let group=groups[groups.length-1];
+    if (!group || group.name!==name) { group={name,items:[],total:0}; groups.push(group); }
+    group.items.push({item,label,amount}); group.total+=amount;
+  }
+  return groups;
+}
+
 export async function offerPdf(offer: Offer, issuer: string, customer: string, currency: string) {
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
@@ -53,10 +70,19 @@ export async function offerPdf(offer: Offer, issuer: string, customer: string, c
   write('Für ' + customer);
   write('Datum ' + date(offer.issue_date) + '  ·  Gültig bis ' + date(offer.valid_until));
   y -= 20;
-  for (const item of [...offer.offer_items].sort((a, b) => a.position - b.position)) {
-    write(item.description, 11, bold);
-    write(item.quantity + ' × ' + amount(item.unit_price_rappen) + '  =  ' + amount(Math.round(item.quantity * item.unit_price_rappen)));
-    y -= 6;
+  for (const group of groupOfferItems(offer.offer_items)) {
+    if (group.name) {
+      if (y < 115) { page = pdf.addPage([595,842]); y = 790; }
+      y -= 5;
+      write(group.name + '  ·  ' + amount(group.total), 12, bold);
+      y -= 1;
+    }
+    for (const {item,label,amount:lineAmount} of group.items) {
+      if (y < 85) { page = pdf.addPage([595,842]); y = 790; }
+      write(label, 10, group.name ? regular : bold);
+      write(item.quantity + ' × ' + amount(item.unit_price_rappen) + '  =  ' + amount(lineAmount), 9);
+      y -= 1;
+    }
   }
   y -= 10;
   write('Zwischensumme  ' + amount(offer.subtotal_rappen));

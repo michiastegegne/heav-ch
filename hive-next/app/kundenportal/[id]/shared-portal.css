@@ -32,3 +32,6 @@
 .share-confirm::backdrop{background:#000b}
 .share-confirm h2{font-size:22px;margin:0 0 8px}
 .share-confirm p{color:#ccc}
+
+/* Consistent offer sections and line-item hierarchy. */
+.share-offer-group{margin-top:16px;border-top:1px solid #383838}.share-offer-group-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 0 8px;font-size:15px;letter-spacing:-.015em}.share-offer-line{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:8px 0;border-top:0;font-size:14px}.share-offer-group-head+.share-offer-line{padding-top:4px}.share-offer-group-head strong:last-child,.share-offer-line>strong{white-space:nowrap;font-variant-numeric:tabular-nums}.share-offer-line>div{min-width:0;overflow-wrap:anywhere}.share-offer-line small{display:block;margin-top:3px;font-size:11px;color:#aaa}.share-offer-line>strong{font-size:13px;font-weight:500}.share-offer-group .share-offer-line+.share-offer-line{border-top:1px solid #292929}
