@@ -13,9 +13,9 @@ async function loginFixture(page, { signedIn = true, owner = false } = {}) {
     export function createClient() { return {
       auth: {
         getSession: async () => ({ data: { session: ${signedIn ? "{ user: { id: 'fixture-client' } }" : 'null'} } }),
-        signInWithOtp: async (payload) => { window.__otp = payload; return { error: null }; },
         signOut: async () => ({ error: null })
       },
+      functions: { invoke: async (name, options) => { window.__loginRequest = { name, body: options.body }; return { error: null }; } },
       rpc: async () => ({ data: ${owner}, error: null }),
       from() { const q = { select() { return q; }, eq() { return q; }, limit: async () => ({ data: [{ id: 'membership-1' }], error: null }) }; return q; }
     }; }
@@ -31,11 +31,11 @@ test('Login: Offerten-Deep-Link überlebt Anmeldung und Magic-Link-Versand', asy
   await page.goto(login);
   await page.getByLabel('E-Mail-Adresse').fill('fixture@example.com');
   await page.getByRole('button', { name: /Anmeldelink senden/ }).click();
-  await expect(page.locator('#login-message')).toContainText('Anmeldelink gesendet');
-  const redirect = new URL(await page.evaluate(() => window.__otp.options.emailRedirectTo));
-  expect(redirect.origin).toBe(base);
-  expect(redirect.pathname).toBe('/login/');
-  expect(redirect.searchParams.get('next')).toBe(next);
+  await expect(page.locator('#login-message')).toContainText('E-Mail prüfen');
+  const loginRequest = await page.evaluate(() => window.__loginRequest);
+  expect(loginRequest.name).toBe('portal-request-login');
+  expect(loginRequest.body).toEqual({ email: 'fixture@example.com', next });
+  const redirect = new URL(`${base}/login/?next=${encodeURIComponent(next)}`);
   await loginFixture(page);
   await page.goto(redirect.href);
   await expect(page).toHaveURL(`${base}${next}`);
