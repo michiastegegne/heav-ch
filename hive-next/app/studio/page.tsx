@@ -2405,7 +2405,7 @@ export default function StudioPage() {
           /> : projectView === 'calendar' ? <ProjectCalendar
             projects={visibleProjects}
             onOpen={openProjectPortal}
-          /> : <div className="hsv-table hive-project-table">{visibleProjects.map((project) => <div key={project.id}>
+          /> : <div className="hsv-table hive-project-table">{visibleProjects.length>0 && <header className="ref-directory-labels ref-project-labels" aria-hidden="true"><span>Projekt / Kunde</span><span>Status</span><span>Budget</span><span>Aktionen</span></header>}{visibleProjects.map((project) => <div key={project.id}>
             <div className="hive-project-identity"><span className="hsv-letter"><BriefcaseBusiness size={16}/></span>
             <span className="hsv-grow"><strong>{project.title}</strong><small>{relatedName(project.customers)}</small></span></div>
             <span className="hive-status" data-state={project.status}>{stateLabel[project.status] || project.status}</span><strong className="hive-table-amount">{money(project.budget_rappen)}</strong>
@@ -2441,7 +2441,7 @@ export default function StudioPage() {
 
         {tab === 'offers' && <>
           <div className="hsv-rowtop"><strong>{offers.length} Offerten</strong></div>
-          <div className="hsv-table hive-offer-table">{visibleOffers.map((offer) => <div key={offer.id}>
+          <div className="hsv-table hive-offer-table">{visibleOffers.length>0 && <header className="ref-directory-labels ref-offer-labels" aria-hidden="true"><span>Offerte / Kunde</span><span>Status</span><span>Betrag</span><span>Aktionen</span></header>}{visibleOffers.map((offer) => <div key={offer.id}>
             <span className="hsv-letter"><FileText size={16}/></span>
             <span className="hsv-grow"><strong>{offer.offer_number} · {offer.title}</strong><small>{relatedName(offer.customers)} · gültig bis {shortDate(offer.valid_until)}</small></span>
             <span className="hive-status" data-state={offer.status}>{stateLabel[offer.status] || offer.status}</span><strong className="hive-table-amount">{money(offer.total_rappen)}</strong>
