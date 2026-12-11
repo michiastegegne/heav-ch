@@ -1,3 +1,4 @@
+import { accessLink, accessEmail } from "../_shared/heav-mail.ts";
 import { assertWorkspaceEmailAllowed } from "../_shared/email.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 
@@ -74,7 +75,6 @@ async function sendPortalEmail(email: string, actionLink: string) {
   const key = Deno.env.get("RESEND_API_KEY");
   const from = Deno.env.get("RESEND_FROM_EMAIL");
   if (!key || !from) throw new Error("HEAV email sender is not configured.");
-  const safeLink = actionLink.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]!));
   const text = `Hallo
 
 Dein Zugang zum HEAV Kundenportal ist bereit. Über den Button meldest du dich direkt an; du musst deine E-Mail-Adresse nicht nochmals eingeben.
@@ -86,7 +86,7 @@ Der Link ist einmalig verwendbar. Falls du diese Einladung nicht erwartet hast, 
 
 Liebe Grüsse
 HEAV`;
-  const html = `<!doctype html><html lang="de"><body style="margin:0;padding:0;background:#eeeae0;color:#090a08;font-family:Arial,Helvetica,sans-serif"><div style="display:none;max-height:0;overflow:hidden;opacity:0">Dein sicherer Zugang zum HEAV Kundenportal.</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eeeae0;padding:32px 12px"><tr><td align="center"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;background:#fffdf8"><tr><td style="padding:23px 28px;background:#090a08;color:#fffdf8;font-size:25px;font-weight:700;letter-spacing:-1px">HEAV</td></tr><tr><td style="padding:34px 28px"><p style="margin:0 0 20px;line-height:1.6">Hallo</p><p style="margin:0 0 20px;line-height:1.6">Dein Zugang zum HEAV Kundenportal ist bereit. Über den Button meldest du dich direkt an; du musst deine E-Mail-Adresse nicht nochmals eingeben.</p><p style="margin:28px 0"><a href="${safeLink}" style="display:inline-block;padding:14px 20px;background:#e8e4dc;color:#090a08;text-decoration:none;font-weight:700">Kundenportal öffnen&nbsp; →</a></p><p style="margin:0 0 16px;color:#65665f;font-size:13px;line-height:1.6">Der Link ist einmalig verwendbar. Falls du diese Einladung nicht erwartet hast, kannst du die E-Mail ignorieren.</p><p style="margin:24px 0 0;line-height:1.6">Liebe Grüsse<br><strong>HEAV</strong></p></td></tr><tr><td style="padding:16px 28px;border-top:1px solid #e8e4dc;color:#77776f;font-size:11px">HEAV · Sicherer Kundenbereich</td></tr></table></td></tr></table></body></html>`;
+  const html = accessEmail(actionLink);
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
@@ -183,7 +183,7 @@ Deno.serve(async (request) => {
       const { data: loginLink, error: linkError } = await service.auth.admin.generateLink({
         type: "magiclink", email, options: { redirectTo: "https://heav.ch/login/" },
       });
-      if (linkError || !loginLink?.properties?.action_link) throw linkError || new Error("Login link could not be created.");
+      if (linkError || !loginLink?.properties?.hashed_token) throw linkError || new Error("Login link could not be created.");
       await activateExistingPortalAccount(service, {
         ownerId: customer.owner_id,
         workspaceId: customer.workspace_id,
@@ -191,7 +191,7 @@ Deno.serve(async (request) => {
         departmentId: department.id,
         userId: existingAuthUser.id,
       });
-      await sendPortalEmail(email, loginLink.properties.action_link);
+      await sendPortalEmail(email, accessLink(loginLink.properties.hashed_token, "magiclink"));
       return reply({
         ok: true,
         email,
@@ -262,8 +262,8 @@ Deno.serve(async (request) => {
     }
 
     try {
-      if (!invitation.properties?.action_link) throw new Error("Invite link missing.");
-      await sendPortalEmail(email, invitation.properties.action_link);
+      if (!invitation.properties?.hashed_token) throw new Error("Invite link missing.");
+      await sendPortalEmail(email, accessLink(invitation.properties.hashed_token, "invite"));
     } catch (mailError) {
       await Promise.all([
         service.from("customer_portal_memberships")
