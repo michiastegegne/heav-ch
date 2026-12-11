@@ -125,6 +125,7 @@ export default function CustomerDirectory<T extends Customer>({
       </div>
       <div className="hsv-rowtop hive-directory-count"><strong>{total} Kunden</strong></div>
       <div className="hsv-table hive-customer-list">
+        {customers.length>0 && <header className="ref-directory-labels ref-customer-labels" aria-hidden="true"><span>Kunde</span><span>Kontakt</span><span>Adresse</span><span>Aktionen</span></header>}
         {customers.map(customer=><div className="hive-customer-row" key={customer.id}>
           {identity(customer)}
           <div className="hive-customer-contacts">
