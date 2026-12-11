@@ -100,6 +100,7 @@ type PortalFile = { id:string; customer_id:string; project_id:string|null; title
 type PortalReview = { id:string; customer_id:string; reviewer_name:string; body:string; status:string; published_at:string|null; created_at:string };
 type PortalActivity = { id:string; customer_id:string|null; actor_type:string; visibility:string; event_type:string; entity_type:string; summary:string; created_at:string };
 type PortalData = { memberships:PortalMembership[]; invites:PortalInvite[]; requests:PortalRequest[]; files:PortalFile[]; reviews:PortalReview[]; activity:PortalActivity[] };
+type ShareStatus={id:string;enabled:boolean;expires_at:string;created_at:string};
 type ProjectTask = { id:string; title:string; description:string; status:'todo'|'in_progress'|'blocked'|'done'; priority:'low'|'normal'|'high'; due_date:string|null; completed_at:string|null };
 type ProjectDeliverable = { id:string; title:string; description:string; status:'planned'|'in_progress'|'review'|'approved'|'delivered'; due_date:string|null; file_id:string|null; delivered_at:string|null };
 type ProjectWorkspaceData = {
@@ -361,6 +362,27 @@ export default function StudioPage() {
   const [portalMobileView, setPortalMobileView] = useState<'access'|'files'|'requests'|'activity'>('files');
   const [portalCustomerId, setPortalCustomerId] = useState('');
   const [portalProjectId, setPortalProjectId] = useState('');
+  const [shareDepartments,setShareDepartments]=useState<Department[]>([]);
+  const [shareDepartmentId,setShareDepartmentId]=useState('');
+  const [shareStatus,setShareStatus]=useState<ShareStatus|null>(null);
+  const [shareUrl,setShareUrl]=useState('');
+  const [shareBusy,setShareBusy]=useState(false);
+  useEffect(()=>{
+    if(!activeWorkspaceId||!portalCustomerId){setShareDepartments([]);setShareDepartmentId('');return;}
+    let alive=true;
+    void requestJson<{departments:Department[]}>(`/api/hive/customers/${portalCustomerId}/departments?workspace=${encodeURIComponent(activeWorkspaceId)}`)
+      .then(({departments})=>{if(!alive)return;const active=departments.filter(item=>item.active);setShareDepartments(active);const project=projects.find(item=>item.id===portalProjectId&&item.customer_id===portalCustomerId);setShareDepartmentId(project?.department_id||active.find(item=>item.is_default)?.id||active[0]?.id||'');})
+      .catch(()=>{if(alive){setShareDepartments([]);setShareDepartmentId('');}});
+    return()=>{alive=false;};
+  },[activeWorkspaceId,portalCustomerId,portalProjectId,projects]);
+  useEffect(()=>{
+    setShareUrl('');setShareStatus(null);
+    if(!activeWorkspaceId||!portalCustomerId||!shareDepartmentId)return;
+    let alive=true;
+    void requestJson<{share:ShareStatus|null}>('/api/hive/portal-share',{method:'POST',body:JSON.stringify({action:'status',workspaceId:activeWorkspaceId,customerId:portalCustomerId,departmentId:shareDepartmentId})})
+      .then(({share})=>{if(alive)setShareStatus(share);}).catch(()=>{});
+    return()=>{alive=false;};
+  },[activeWorkspaceId,portalCustomerId,shareDepartmentId]);
   const [lightroomAlbumDraft,setLightroomAlbumDraft] = useState('');
   const [lightroomAlbumSaving,setLightroomAlbumSaving] = useState(false);
   useEffect(()=>{
@@ -1245,6 +1267,24 @@ export default function StudioPage() {
       setSuccess(result.project.lightroom_album_url?'Lightroom-Album im Kundenportal verlinkt.':'Lightroom-Albumlink entfernt.');
     }catch(error){setNotice(error instanceof Error?error.message:'Lightroom-Album konnte nicht gespeichert werden.');}
     finally{setLightroomAlbumSaving(false);}
+  }
+  async function changePortalShare(action:'issue'|'revoke') {
+    if(!activeWorkspaceId||!portalCustomerId||!shareDepartmentId||shareBusy)return;
+    setShareBusy(true);
+    try{
+      const result=await requestJson<{share:ShareStatus|null;token?:string}>('/api/hive/portal-share',{
+        method:'POST',body:JSON.stringify({action,workspaceId:activeWorkspaceId,customerId:portalCustomerId,departmentId:shareDepartmentId}),
+      });
+      setShareStatus(result.share);
+      if(action==='revoke'){setShareUrl('');setSuccess('Portallink widerrufen.');}
+      else if(result.share&&result.token){
+        const link=`${window.location.origin}/kundenportal/${result.share.id}#${result.token}`;
+        setShareUrl(link);
+        try{await navigator.clipboard.writeText(link);setSuccess('Portallink erstellt und kopiert.');}
+        catch{setSuccess('Portallink erstellt. Du kannst ihn unten kopieren.');}
+      }
+    }catch(error){setNotice(error instanceof Error?error.message:'Portallink konnte nicht erstellt werden.');}
+    finally{setShareBusy(false);}
   }
 
   function openProjectPortal(projectId:string) {
@@ -2519,6 +2559,16 @@ export default function StudioPage() {
               <p>{projects.find((project)=>project.id===portalProjectId)?.description || 'Hier liegen die Medien, Dokumente und Freigaben dieses Projekts.'}</p>
               <small>{portal.files.filter((file)=>file.project_id===portalProjectId && !file.published_at).length} Entwürfe · {portal.files.filter((file)=>file.project_id===portalProjectId && Boolean(file.published_at)).length} veröffentlicht</small>
             </div>}
+            {canAdmin && <section className="hive-lightroom-panel hive-share-link-panel">
+              <div className="hsv-rowtop"><div><strong>Kundenportal per Link freigeben</strong><p>Ein Klick erstellt einen Link zum Kundenportal. Jede Person mit dem Link kann ohne E-Mail und Login Projekte, veröffentlichte Dateien, Offerten und Rechnungen ansehen. Der Link läuft nach 90 Tagen ab und lässt sich jederzeit widerrufen.</p></div></div>
+              {!portalProjectId&&shareDepartments.length>1&&<label>Abteilung<select value={shareDepartmentId} onChange={event=>setShareDepartmentId(event.target.value)}>{shareDepartments.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+              <p>{shareStatus?.enabled&&new Date(shareStatus.expires_at)>new Date()?`Link aktiv bis ${new Date(shareStatus.expires_at).toLocaleDateString('de-CH')}.`:'Noch kein aktiver Link für diese Abteilung.'} {shareStatus?.enabled&&!shareUrl?'Erstelle einen neuen Link, um ihn erneut zu kopieren. Der bisherige wird dabei ungültig.':''}</p>
+              {shareUrl&&<label>Dein Portallink<input readOnly value={shareUrl} onFocus={event=>event.currentTarget.select()} aria-label="Portallink"/></label>}
+              <div className="hive-row-actions"><button className="hsv-primary" type="button" disabled={!shareDepartmentId||shareBusy} onClick={()=>void changePortalShare('issue')}>{shareBusy?'Wird erstellt …':shareStatus?.enabled?'Neuen Link erstellen & kopieren':'Link erstellen & kopieren'}</button>
+                {shareUrl&&<button className="hsv-outline" type="button" onClick={()=>void navigator.clipboard.writeText(shareUrl).then(()=>setSuccess('Portallink kopiert.')).catch(()=>setNotice('Bitte den Link im Feld markieren und kopieren.'))}>Kopieren</button>}
+                {shareStatus?.enabled&&<button className="hsv-outline" type="button" disabled={shareBusy} onClick={()=>void changePortalShare('revoke')}>Link widerrufen</button>}
+              </div>
+            </section>}
             {portalProjectId && canAdmin && <section className="hive-lightroom-panel">
               <div className="hsv-rowtop"><div><strong>Lightroom (Cloud) · Album teilen</strong><p>Erstelle in Lightroom ein Album, aktiviere «Teilen & einladen» und erlaube Likes und Kommentare. Füge den Albumlink hier ein. Deine Kunden öffnen die originale Lightroom-Galerie direkt aus ihrem HEAV-Portal; ihre Likes erscheinen in Lightroom.</p></div></div>
               <label>Albumlink aus Lightroom<input type="url" placeholder="https://lightroom.adobe.com/shares/…" value={lightroomAlbumDraft} onChange={(event)=>setLightroomAlbumDraft(event.target.value)} /></label>
