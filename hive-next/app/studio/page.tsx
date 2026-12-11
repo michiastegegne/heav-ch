@@ -2383,7 +2383,7 @@ export default function StudioPage() {
           onOpen={(workspaceId)=>switchWorkspace(workspaceId,'overview')}
         />}
 
-        {tab === 'overview' && <WorkspaceOverview invoices={invoices} projects={projects} customerCount={customers.length} offers={offers} currency={settings?.currency || 'CHF'} activity={activityFeed} canViewFinance={canViewFinance} onNavigate={setTab} onProject={openProjectPortal} onCreateProject={()=>void openProject()} onSearch={query=>{setSearchQuery(query);setSearchOpen(true);}} onCreate={()=>setQuickCreateOpen(true)} onCreateInvoice={openNewInvoice} onCreateCustomer={()=>openCustomer()} onUpload={()=>setTab('portal')}/>}
+        {tab === 'overview' && <WorkspaceOverview invoices={invoices} projects={projects} customerCount={customers.length} offers={offers} currency={settings?.currency || 'CHF'} activity={activityFeed} canViewFinance={canViewFinance} onNavigate={setTab} onProject={openProjectPortal} onCreateProject={()=>void openProject()} onSearch={query=>{setSearchQuery(query);setSearchOpen(true);}} onCreate={()=>setQuickCreateOpen(true)} onCreateInvoice={openNewInvoice} onCreateCustomer={()=>openCustomer()} onUpload={()=>{setTab('portal');setPortalMobileView('files');}}/>}
 
         {tab === 'customers' && <CustomerDirectory customers={visibleCustomers} total={customers.length} query={listQuery} onQuery={setListQuery} onCreate={()=>openCustomer()} onOpen={customer=>openPortalScope(customer.id)} onDetails={customer=>void openCustomerWorkspace(customer)} onEdit={openCustomer} onDepartments={customer=>void openDepartments(customer)} onDelete={customer=>void deleteCustomer(customer)}/>}
 
@@ -2791,6 +2791,14 @@ export default function StudioPage() {
         </>}
       </main>
     </div>
+    <style>{`.ref-studio-dock{display:none}@media(max-width:760px){.hsv.hive-system-app .ref-studio-dock{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:45;justify-content:space-around;background:var(--ref-bg);border-top:1px solid var(--ref-edge);padding:10px 6px calc(10px + env(safe-area-inset-bottom));gap:2px}.hsv.hive-system-app .ref-studio-dock button{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:transparent;border:0;color:var(--ref-muted);min-width:0;min-height:44px;padding:4px 0;border-radius:10px}.hsv.hive-system-app .ref-studio-dock button[aria-current=page]{color:var(--ref-ink)}.ref-studio-dock small{font-size:11px;font-weight:400}.hsv.hive-system-app .hsv-main{padding-bottom:calc(100px + env(safe-area-inset-bottom))}}`}</style>
+    <nav className="ref-studio-dock" aria-label="Mobile Hauptnavigation">
+      <button aria-current={tab==='overview'?'page':undefined} onClick={()=>setTab('overview')}><LayoutDashboard size={22}/><small>Home</small></button>
+      <button aria-current={tab==='projects'?'page':undefined} onClick={()=>setTab('projects')}><BriefcaseBusiness size={22}/><small>Projekte</small></button>
+      <button aria-current={tab==='customers'?'page':undefined} onClick={()=>setTab('customers')}><Users size={22}/><small>Kunden</small></button>
+      {canViewFinance&&<button aria-current={tab==='invoices'||tab==='offers'?'page':undefined} onClick={()=>setTab('invoices')}><CreditCard size={22}/><small>Finanzen</small></button>}
+      <button aria-label="Weitere Bereiche" aria-expanded={mobileMenuOpen} onClick={()=>setMobileMenuOpen(true)}><Menu size={22}/><small>Mehr</small></button>
+    </nav>
 
     {sendConfirmation && <Modal title="Versand bestätigen" onClose={() => { if (!sendConfirmationBusy) setSendConfirmation(null); }} className="hive-send-confirm-dialog">
       <div className="hive-send-confirm-content">
