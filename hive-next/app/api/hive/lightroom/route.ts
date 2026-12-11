@@ -60,6 +60,16 @@ export async function GET(request:Request){
       if(error)throw error;
       for(const selection of data||[])counts.set(selection.file_id,(counts.get(selection.file_id)||0)+1);
     }
-    return Response.json({connected:Boolean(token&&!token.revoked_at),files:all.map(file=>({...file,selections:counts.get(file.id)||0})).filter(file=>file.selections>0)},{headers:{'Cache-Control':'private, no-store'}});
+    const selected=all.map(file=>({...file,selections:counts.get(file.id)||0})).filter(file=>file.selections>0);
+    if(u.searchParams.get('format')==='csv'){
+      const cell=(value:unknown)=>`"${String(value??'').replaceAll('"','""')}"`;
+      const lines=[['Titel','Lightroom-ID','Dateiname in HEAV','Suchbegriff in Lightroom','Auswahlen'].map(cell).join(',')];
+      for(const file of selected){
+        const original=/^heav-[0-9a-f-]{32,36}--(.+)\.(?:jpe?g|png|webp)$/i.exec(file.original_filename)?.[1]||file.original_filename.replace(/\.[^.]+$/,'');
+        lines.push([file.title,file.lightroom_uuid,file.original_filename,original,file.selections].map(cell).join(','));
+      }
+      return new Response('\uFEFF'+lines.join('\r\n')+'\r\n',{headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="heav-auswahl-${projectId.slice(0,8)}.csv"`,'Cache-Control':'private, no-store'}});
+    }
+    return Response.json({connected:Boolean(token&&!token.revoked_at),files:selected},{headers:{'Cache-Control':'private, no-store'}});
   }catch(error){return jsonError(error);}
 }
