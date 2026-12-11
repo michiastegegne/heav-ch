@@ -361,6 +361,17 @@ export default function StudioPage() {
   const [portalMobileView, setPortalMobileView] = useState<'access'|'files'|'requests'|'activity'>('files');
   const [portalCustomerId, setPortalCustomerId] = useState('');
   const [portalProjectId, setPortalProjectId] = useState('');
+  const [lightroomInfo,setLightroomInfo] = useState<{connected:boolean;files:Array<{id:string;title:string;original_filename:string;lightroom_uuid:string|null;selections:number}>}|null>(null);
+  const [lightroomToken,setLightroomToken] = useState('');
+  const [lightroomBusy,setLightroomBusy] = useState(false);
+  useEffect(()=>{
+    if(!portalProjectId||!activeWorkspaceId){setLightroomInfo(null);setLightroomToken('');return;}
+    let cancelled=false;
+    requestJson<{connected:boolean;files:Array<{id:string;title:string;original_filename:string;lightroom_uuid:string|null;selections:number}>}>(`/api/hive/lightroom?workspaceId=${encodeURIComponent(activeWorkspaceId)}&projectId=${encodeURIComponent(portalProjectId)}`)
+      .then(data=>{if(!cancelled)setLightroomInfo(data);}).catch(()=>{if(!cancelled)setLightroomInfo(null);});
+    setLightroomToken('');
+    return()=>{cancelled=true;};
+  },[activeWorkspaceId,portalProjectId]);
   const [portalQuery, setPortalQuery] = useState('');
   const [portalAccessFilter, setPortalAccessFilter] = useState<'all'|'active'|'inactive'>('all');
   useEffect(() => {
@@ -1202,6 +1213,22 @@ export default function StudioPage() {
     window.scrollTo({top:0});
   }
 
+  async function changeLightroomConnection(action:'connect'|'revoke'){
+    if(!portalProjectId||!activeWorkspaceId||lightroomBusy)return;
+    setLightroomBusy(true);
+    try{
+      if(action==='connect'){
+        const result=await requestJson<{token:string}>('/api/hive/lightroom',{method:'POST',body:JSON.stringify({workspaceId:activeWorkspaceId,projectId:portalProjectId})});
+        setLightroomToken(result.token);
+        setLightroomInfo(current=>({connected:true,files:current?.files||[]}));
+      }else{
+        await requestJson('/api/hive/lightroom',{method:'DELETE',body:JSON.stringify({workspaceId:activeWorkspaceId,projectId:portalProjectId})});
+        setLightroomToken('');setLightroomInfo(current=>({connected:false,files:current?.files||[]}));
+      }
+    }catch(error){setNotice(error instanceof Error?error.message:'Lightroom-Verbindung fehlgeschlagen.');}
+    finally{setLightroomBusy(false);}
+  }
+
   function openProjectPortal(projectId:string) {
     const project=projects.find((item)=>item.id===projectId);
     if (!project) return;
@@ -1851,7 +1878,7 @@ export default function StudioPage() {
         const common={
           workspaceId:activeWorkspaceId,customerId:fileDraft.customerId,
           departmentId:fileDraft.departmentId || null, projectId:fileDraft.projectId || null,
-          title:fileDraft.files.length===1 ? (fileDraft.title || file.name) : file.name,
+          title:fileDraft.files.length===1 ? (fileDraft.title || file.name) : (/^heav-[0-9a-f-]{32,36}--(.+)\.(?:jpe?g|png|webp)$/i.exec(file.name)?.[1] || file.name),
           filename:file.name,mimeType:file.type || 'application/octet-stream',bytes:file.size,kind:fileDraft.kind,
         };
         const previewPromise=fileDraft.kind==='video' ? createVideoCover(file) : Promise.resolve(null);
@@ -2474,6 +2501,14 @@ export default function StudioPage() {
               <p>{projects.find((project)=>project.id===portalProjectId)?.description || 'Hier liegen die Medien, Dokumente und Freigaben dieses Projekts.'}</p>
               <small>{portal.files.filter((file)=>file.project_id===portalProjectId && !file.published_at).length} Entwürfe · {portal.files.filter((file)=>file.project_id===portalProjectId && Boolean(file.published_at)).length} veröffentlicht</small>
             </div>}
+            {portalProjectId && canAdmin && <section className="hive-lightroom-panel">
+              <div className="hsv-rowtop"><div><strong>Lightroom Classic</strong><p>Kundenauswahl für dieses Projekt. Exportiere Fotos mit dem HEAV-Zusatzmodul, lade sie hier hoch und veröffentliche sie.</p></div>
+                <button type="button" className="hsv-outline" disabled={lightroomBusy} onClick={()=>void changeLightroomConnection(lightroomInfo?.connected?'revoke':'connect')}>{lightroomInfo?.connected?'Verbindung trennen':'Projekt verbinden'}</button></div>
+              <p><a href="/HEAV-Lightroom.lrplugin.zip" download>Zusatzmodul herunterladen ↗</a> · In Lightroom Classic unter Datei → Zusatzmodul-Manager hinzufügen. Danach «HEAV: Fotos für Portal exportieren» verwenden.</p>
+              {lightroomToken && <div className="hive-lightroom-token"><span>Projektschlüssel · nur jetzt sichtbar. In Lightroom unter «HEAV: Projekt verbinden» einfügen.</span><input readOnly aria-label="Lightroom Projektschlüssel" value={lightroomToken} onFocus={event=>event.currentTarget.select()}/><button type="button" onClick={()=>void navigator.clipboard.writeText(lightroomToken).then(()=>setSuccess('Schlüssel kopiert.')).catch(()=>setNotice('Bitte Schlüssel im Feld markieren und kopieren.'))}>Kopieren</button></div>}
+              {lightroomInfo?.files.length ? <div className="hsv-table">{lightroomInfo.files.map(file=><div key={file.id}><span className="hsv-letter"><Image size={16}/></span><span className="hsv-grow"><strong>{file.title}</strong><small>{file.original_filename}{!file.lightroom_uuid?' · Lightroom-ID fehlt, erneut mit Zusatzmodul exportieren':''}</small></span><strong>{file.selections} ♥</strong></div>)}</div> : <p className="hsv-empty">Noch keine Bilder ausgewählt. Die Auswahl erscheint hier nach dem ersten Kunden-Like.</p>}
+              <button type="button" className="hsv-outline" onClick={()=>{if(activeWorkspaceId&&portalProjectId)void requestJson<typeof lightroomInfo>(`/api/hive/lightroom?workspaceId=${encodeURIComponent(activeWorkspaceId)}&projectId=${encodeURIComponent(portalProjectId)}`).then(setLightroomInfo).catch(()=>setNotice('Auswahl konnte nicht geladen werden.'));}}>Auswahl aktualisieren</button>
+            </section>}
             {!portalProjectId && <section className="hive-portal-projects-section">
               <div className="hsv-rowtop"><strong>Projekte</strong></div>
               <div className="hive-portal-project-grid">

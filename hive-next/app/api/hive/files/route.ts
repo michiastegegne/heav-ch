@@ -126,6 +126,8 @@ export async function POST(request: Request) {
       }
     }
     const bucket = blobUpload ? 'vercel-blob' : 'customer-deliveries';
+    // The Classic exporter writes its persistent photo ID into the exported JPEG name.
+    const lightroomUuid = /^heav-([0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:--[^/\\]+)?\.(?:jpe?g|png|webp)$/i.exec(payload.filename)?.[1]?.toLowerCase() || null;
     const { data: existing, error: existingError } = await supabase
       .from('customer_files')
       .select('id')
@@ -146,6 +148,7 @@ export async function POST(request: Request) {
         project_id: payload.projectId || null,
         title: payload.title,
         original_filename: payload.filename,
+        lightroom_uuid: lightroomUuid,
         storage_bucket: bucket,
         storage_path: payload.storagePath,
         kind: payload.kind,

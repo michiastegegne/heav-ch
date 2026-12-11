@@ -21,6 +21,12 @@ const invoicePreviewTitle = document.querySelector("#invoice-preview-title");
 const invoicePreviewFrame = document.querySelector("#invoice-preview-frame");
 const invoicePreviewLoading = document.querySelector("#invoice-preview-loading");
 const invoicePreviewDownload = document.querySelector("#invoice-preview-download");
+const photoDialog = document.querySelector('#client-photo-dialog');
+const photoImage = document.querySelector('#client-photo-image');
+const photoLoading = document.querySelector('#client-photo-loading');
+const photoTitle = document.querySelector('#client-photo-title');
+const photoSelect = document.querySelector('#client-photo-select');
+let activePhotoId = null;
 let supabase;
 let previewBlob = null;
 let previewFilename = "Rechnung.pdf";
@@ -28,9 +34,10 @@ let previewUrl = null;
 let memberships = [];
 let activeMembership = null;
 let activeCustomerId = null;
-let portalData = { projects: [], invoices: [], files: [], offers: [] };
+let portalData = { projects: [], invoices: [], files: [], offers: [], selections: [] };
 let activeOfferId = null;
 let portalUserId = null;
+const thumbnailCache = new Map();
 
 function customerPreferenceKey(userId) {
   return `heav-portal-customer:${userId}`;
@@ -100,19 +107,41 @@ function renderOffers(offers) {
   }).join("") : empty("Aktuell liegt keine Offerte für dieses Kundenkonto vor.");
 }
 function renderFiles(files) {
-  filesEl.innerHTML = files.length ? files.map((file) => `<article class="file-row"><div><span class="file-kind">${esc(kind(file.kind))}</span><strong>${esc(file.title)}</strong><small>${esc(file.original_filename)}</small></div>${file.download_enabled ? `<button class="download-button" type="button" data-file-id="${esc(file.id)}">Download</button>` : ""}</article>`).join("") : empty("Noch keine Dateien freigegeben. Sobald eine Galerie, Offerte oder Delivery bereitsteht, erscheint sie hier.");
+  const selected = new Set(portalData.selections.map((selection) => selection.file_id));
+  const photos=files.filter(file=>file.kind==='image'||file.kind==='gallery');
+  const documents=files.filter(file=>file.kind!=='image'&&file.kind!=='gallery');
+  const image=(file)=>file.preview_blob_path ? `<button class="file-preview-button" type="button" data-preview-file="${esc(file.id)}" aria-label="${esc(file.title)} ansehen"><img class="file-thumbnail" data-thumbnail-file="${esc(file.id)}" ${thumbnailCache.has(file.id) ? `src="${esc(thumbnailCache.get(file.id))}"` : ''} alt="" loading="lazy"/></button>` : `<button class="file-preview-button file-no-thumbnail" type="button" data-preview-file="${esc(file.id)}">Foto ansehen</button>`;
+  filesEl.innerHTML = files.length ? `${photos.length ? `<div class="client-photo-grid">${photos.map(file=>`<article class="client-photo-card">${image(file)}<div class="client-photo-card-body"><strong>${esc(file.title)}</strong><small>${esc(file.original_filename)}</small><div class="file-actions"><button class="favorite-button ${selected.has(file.id) ? 'is-selected' : ''}" type="button" data-select-file="${esc(file.id)}" aria-pressed="${selected.has(file.id)}" aria-label="${selected.has(file.id) ? 'Auswahl entfernen' : 'Bild auswählen'}">${selected.has(file.id) ? '♥ Ausgewählt' : '♡ Auswählen'}</button>${file.download_enabled ? `<button class="download-button" type="button" data-file-id="${esc(file.id)}">Download</button>` : ''}</div></div></article>`).join('')}</div>` : ''}${documents.map(file=>`<article class="file-row"><div><span class="file-kind">${esc(kind(file.kind))}</span><strong>${esc(file.title)}</strong><small>${esc(file.original_filename)}</small></div>${file.download_enabled ? `<button class="download-button" type="button" data-file-id="${esc(file.id)}">Download</button>` : ''}</article>`).join('')}` : empty("Noch keine Dateien freigegeben. Sobald eine Galerie, Offerte oder Delivery bereitsteht, erscheint sie hier.");
+  void loadThumbnails();
+}
+async function loadThumbnails() {
+  const images=Array.from(filesEl.querySelectorAll('[data-thumbnail-file]')).filter(image=>!thumbnailCache.has(image.dataset.thumbnailFile));
+  if(!images.length)return;
+  const {data:{session}}=await supabase.auth.getSession();
+  if(!session)return;
+  await Promise.all(images.map(async image=>{
+    const id=image.dataset.thumbnailFile;
+    try{
+      const response=await fetch(`https://os.michiastegegne.com/api/hive/portal-file/${encodeURIComponent(id)}?thumbnail=1`,{headers:{Authorization:`Bearer ${session.access_token}`}});
+      if(!response.ok)return;
+      const {signedUrl}=await response.json();
+      thumbnailCache.set(id,signedUrl);
+      if(image.isConnected)image.src=signedUrl;
+    }catch{ /* Thumbnail is optional. */ }
+  }));
 }
 async function loadCustomerData(membership) {
   const customerId = membership.customer_id;
   const departmentId = membership.department_id;
-  const [projects, invoices, files, offers] = await Promise.all([
+  const [projects, invoices, files, offers, selections] = await Promise.all([
     supabase.from("projects").select("id,title,description,status,start_date,due_date").eq("customer_id", customerId).eq("department_id", departmentId).order("created_at", { ascending: false }),
     supabase.from("invoices").select("id,invoice_number,due_date,total_rappen,status").eq("customer_id", customerId).eq("department_id", departmentId).order("issue_date", { ascending: false }),
-    supabase.from("customer_files").select("id,title,original_filename,storage_bucket,storage_path,kind,download_enabled").eq("customer_id", customerId).eq("department_id", departmentId).order("published_at", { ascending: false }),
+    supabase.from("customer_files").select("id,workspace_id,title,original_filename,storage_bucket,storage_path,preview_blob_path,kind,download_enabled").eq("customer_id", customerId).eq("department_id", departmentId).order("published_at", { ascending: false }),
     supabase.from("offers").select("id,offer_number,title,valid_until,status,notes,terms,total_rappen,accepted_at,offer_items(id,position,description,quantity,unit_price_rappen)").eq("customer_id", customerId).eq("department_id", departmentId).order("issue_date", { ascending: false }),
+    supabase.from("customer_file_selections").select("file_id").eq("customer_id", customerId).eq("user_id", portalUserId),
   ]);
-  [projects, invoices, files, offers].forEach((result) => { if (result.error) throw result.error; });
-  return { projects: projects.data || [], invoices: invoices.data || [], files: files.data || [], offers: offers.data || [] };
+  [projects, invoices, files, offers, selections].forEach((result) => { if (result.error) throw result.error; });
+  return { projects: projects.data || [], invoices: invoices.data || [], files: files.data || [], offers: offers.data || [], selections: selections.data || [] };
 }
 function renderCustomerData(data) {
   portalData = data;
@@ -165,6 +194,40 @@ async function downloadFile(file) {
   if (error) throw new Error("Datei ist derzeit nicht verfügbar.");
   window.location.assign(data.signedUrl);
 }
+async function previewPhoto(file) {
+  activePhotoId=file.id;
+  photoTitle.textContent=file.title;
+  photoImage.removeAttribute('src');
+  photoImage.alt=file.title;
+  photoLoading.hidden=false;
+  photoSelect.dataset.selectFile=file.id;
+  updatePhotoSelection();
+  photoDialog.showModal();
+  try {
+    let signedUrl;
+    if(file.storage_bucket==='vercel-blob') {
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session)throw new Error('Bitte erneut anmelden.');
+      const response=await fetch(`https://os.michiastegegne.com/api/hive/portal-file/${encodeURIComponent(file.id)}?preview=1`,{headers:{Authorization:`Bearer ${session.access_token}`}});
+      if(!response.ok)throw new Error('Foto nicht verfügbar.');
+      ({signedUrl}=await response.json());
+    } else {
+      const {data,error}=await supabase.storage.from(file.storage_bucket).createSignedUrl(file.storage_path,3600);
+      if(error||!data)throw error||new Error('Foto nicht verfügbar.');
+      signedUrl=data.signedUrl;
+    }
+    if(activePhotoId===file.id)photoImage.src=signedUrl;
+  } catch(error) {if(activePhotoId===file.id)photoLoading.textContent=error.message||'Foto nicht verfügbar.';}
+}
+function updatePhotoSelection(){
+  const selected=portalData.selections.some(item=>item.file_id===activePhotoId);
+  photoSelect.classList.toggle('is-selected',selected);
+  photoSelect.setAttribute('aria-pressed',String(selected));
+  photoSelect.textContent=selected?'♥ Ausgewählt':'♡ Auswählen';
+}
+photoImage.addEventListener('load',()=>{photoLoading.hidden=true;});
+photoDialog.addEventListener('close',()=>{activePhotoId=null;photoImage.removeAttribute('src');photoLoading.textContent='Foto wird geladen …';});
+photoSelect.addEventListener('click',()=>{const button=filesEl.querySelector(`[data-select-file="${CSS.escape(activePhotoId)}"]`);button?.click();});
 async function invoicePdf(invoiceId) {
   const { data } = await supabase.auth.getSession();
   const response = await fetch(`${HEAV_ADMIN_CONFIG.supabaseUrl}/functions/v1/invoice-document`, {
@@ -275,6 +338,25 @@ async function loadPortal() {
     } finally { button.disabled = false; }
   });
   filesEl.addEventListener("click", async (event) => {
+    const select = event.target.closest('[data-select-file]');
+    if (select) {
+      const file = portalData.files.find((item) => item.id === select.dataset.selectFile);
+      if (!file || !activeMembership || !portalUserId) return;
+      select.disabled = true;
+      try {
+        const exists = portalData.selections.some((item) => item.file_id === file.id);
+        const result = exists
+          ? await supabase.from('customer_file_selections').delete().eq('file_id', file.id).eq('user_id', portalUserId)
+          : await supabase.from('customer_file_selections').insert({file_id:file.id,customer_id:activeMembership.customer_id,workspace_id:file.workspace_id,user_id:portalUserId});
+        if (result.error) throw result.error;
+        portalData.selections = exists ? portalData.selections.filter((item) => item.file_id !== file.id) : [...portalData.selections,{file_id:file.id}];
+        renderFiles(portalData.files);
+        if(activePhotoId===file.id)updatePhotoSelection();
+      } catch (error) { select.disabled = false; alert(error.message || 'Auswahl konnte nicht gespeichert werden.'); }
+      return;
+    }
+    const preview=event.target.closest('[data-preview-file]');
+    if(preview){const file=portalData.files.find(item=>item.id===preview.dataset.previewFile);if(file)void previewPhoto(file);return;}
     const button = event.target.closest("[data-file-id]");
     if (!button) return;
     const file = portalData.files.find((item) => item.id === button.dataset.fileId);

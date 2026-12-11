@@ -171,3 +171,12 @@
   .hive-portal-directory-arrow {position:absolute;right:17px;top:27px}
   .hive-portal-directory-empty {padding:22px 17px}
 }
+.hive-lightroom-panel { margin:26px 0; padding:20px; border:1px solid #363636; border-radius:15px; background:#181818; }
+.hive-lightroom-panel .hsv-rowtop { display:flex; justify-content:space-between; align-items:flex-start; gap:18px; }
+.hive-lightroom-panel p { color:#a6a6a6; font-size:13px; line-height:1.5; margin:8px 0 0; }
+.hive-lightroom-panel .hsv-table { margin:18px 0; }
+.hive-lightroom-token { display:grid; grid-template-columns:1fr auto; gap:9px; margin:18px 0; }
+.hive-lightroom-token span { grid-column:1/-1; color:#c7c7c7; font-size:12px; }
+.hive-lightroom-token input { min-width:0; width:100%; padding:11px; background:#0c0c0c; color:#f7f7f7; border:1px solid #555; border-radius:8px; font-family:monospace; }
+.hive-lightroom-token button { border:1px solid #777; background:#282828; color:white; border-radius:8px; padding:0 16px; cursor:pointer; }
+@media(max-width:650px) { .hive-lightroom-panel .hsv-rowtop { flex-direction:column; } }
