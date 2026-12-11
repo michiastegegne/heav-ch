@@ -185,6 +185,42 @@ async function requestJson<T>(input: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+type StorageUsage = { bytes: { photos:number; videos:number; other:number; archived:number }; unknownSizes:number; budgetBytes:number };
+
+function formatStorage(bytes:number) {
+  const [value, unit] = bytes >= 1e9 ? [bytes / 1e9, 'GB'] : bytes >= 1e6 ? [bytes / 1e6, 'MB'] : bytes >= 1e3 ? [bytes / 1e3, 'KB'] : [bytes, 'B'];
+  return `${new Intl.NumberFormat('de-CH', { maximumFractionDigits:2 }).format(value)} ${unit}`;
+}
+
+function StorageOverview({ workspaceId }: { workspaceId:string }) {
+  const [usage, setUsage] = useState<StorageUsage | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let current = true;
+    requestJson<StorageUsage>(`/api/hive/storage?workspace=${encodeURIComponent(workspaceId)}`)
+      .then((result) => { if (current) setUsage(result); })
+      .catch(() => { if (current) setFailed(true); });
+    return () => { current = false; };
+  }, [workspaceId]);
+
+  const used = usage ? usage.bytes.photos + usage.bytes.videos + usage.bytes.other : 0;
+  return <section className="hive-settings-section" data-mobile-active="true" aria-labelledby="storage-title">
+    <h3 id="storage-title">Speicher</h3>
+    {usage ? <>
+      <strong>{formatStorage(used)} genutzt · {formatStorage(Math.max(0, usage.budgetBytes - used))} frei</strong>
+      <progress value={Math.min(used, usage.budgetBytes)} max={usage.budgetBytes} aria-label="Speicherbelegung"/>
+      <small>{formatStorage(usage.budgetBytes)} Portalbudget · Fotos und Videos im Original</small>
+      <dl>
+        <dt>Fotos</dt><dd>{formatStorage(usage.bytes.photos)}</dd>
+        <dt>Videos</dt><dd>{formatStorage(usage.bytes.videos)}</dd>
+        <dt>Andere Dateien</dt><dd>{formatStorage(usage.bytes.other)}</dd>
+        {usage.bytes.archived > 0 && <><dt>Davon im Archiv</dt><dd>{formatStorage(usage.bytes.archived)}</dd></>}
+      </dl>
+      {usage.unknownSizes > 0 && <small>{usage.unknownSizes} Dateien ohne gespeicherte Grössenangabe.</small>}
+    </> : <p role="status">{failed ? 'Speicherbelegung konnte nicht geladen werden.' : 'Speicherbelegung wird geladen …'}</p>}
+  </section>;
+}
+
 export default function StudioPage() {
   const [tab, setTab] = useWorkspaceView();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -333,6 +369,22 @@ export default function StudioPage() {
   const [fileUploadStage, setFileUploadStage] = useState('');
   const [fileUploadDone, setFileUploadDone] = useState(false);
   const [fileUploadBytes, setFileUploadBytes] = useState(0);
+  const [fileUploadRate, setFileUploadRate] = useState<number | null>(null);
+  const [fileTransferring, setFileTransferring] = useState(false);
+  const transferBytes = useRef(0);
+  useEffect(() => {
+    if (!fileTransferring) return;
+    let previous = transferBytes.current;
+    let sampledAt = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const loaded = transferBytes.current;
+      setFileUploadRate(Math.max(0, loaded - previous) * 1000 / (now - sampledAt));
+      previous = loaded;
+      sampledAt = now;
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [fileTransferring]);
   const [filePreviewUploadId, setFilePreviewUploadId] = useState('');
   const [filePreviewUploadBusy, setFilePreviewUploadBusy] = useState(false);
   const previewGenerationStarted = useRef(new Set<string>());
@@ -1711,16 +1763,20 @@ export default function StudioPage() {
           method:'POST',body:JSON.stringify({action:'prepare_upload',...common}),
         });
         const progress=(loaded:number)=>{
-          setFileUploadBytes(completedBytes+Math.min(loaded,file.size));
+          transferBytes.current = Math.max(transferBytes.current, Math.min(loaded, file.size));
+          setFileUploadBytes(completedBytes+transferBytes.current);
           setFileUploadPercent(Math.min(95,Math.round(((completedBytes+Math.min(loaded,file.size))/totalBytes)*95)));
         };
         setFileUploadStage(`${stage}: ${file.name} wird übertragen`);
+        transferBytes.current = 0;
+        setFileUploadRate(null);
         if(prepared.bucket==='vercel-blob') {
           try {
             const first=await file.slice(0,1).arrayBuffer();const last=await file.slice(-1).arrayBuffer();
             if(first.byteLength!==1 || last.byteLength!==1)throw new Error();
           } catch {throw new Error('Lade die Datei zuerst vollständig aus iCloud Drive herunter und wähle sie erneut aus.');}
           const {upload}=await import('@vercel/blob/client');
+          setFileTransferring(true);
           await upload(prepared.storagePath,file,{
             access:'private',multipart:true,contentType:common.mimeType,
             handleUploadUrl:'/api/hive/files/blob-upload',
@@ -1729,8 +1785,10 @@ export default function StudioPage() {
           });
         } else {
           if(!prepared.signedUrl)throw new Error('Upload-Link fehlt.');
+          setFileTransferring(true);
           await uploadSignedFile(prepared.signedUrl,file,progress);
         }
+        setFileTransferring(false);
         completedBytes+=file.size;setFileUploadBytes(completedBytes);
         setFileUploadStage(`${stage}: Datei wird geprüft und registriert`);
         const result=await requestJson<{file:{id:string}}>('/api/hive/files',{
@@ -1757,6 +1815,7 @@ export default function StudioPage() {
     } catch(error) {
       const message=error instanceof Error ? error.message : 'Upload fehlgeschlagen.';
       setNotice(`${stage}: ${message}${completed ? ` ${completed} Datei(en) wurden bereits gespeichert.` : ''}`);
+      setFileTransferring(false);
       setFileUploadStage('Upload unterbrochen');
     } finally {setFileUploading(false);}
   }
@@ -2517,6 +2576,7 @@ export default function StudioPage() {
             <button className="hsv-outline" type="button" onClick={() => void archiveBusiness()}><Trash2 size={15}/> Business archivieren</button>
           </div>}
         </form>}
+        {tab === 'branding' && settingsMobileView==='data' && activeWorkspaceId && <StorageOverview key={activeWorkspaceId} workspaceId={activeWorkspaceId}/>}
         {tab === 'branding' && settingsMobileView==='data' && activeWorkspace?.role === 'owner' && <BackupCard key={activeWorkspaceId} workspaceId={activeWorkspaceId} name={workspaceLabel(activeWorkspace)}/>}
         </>}
       </main>
@@ -2656,6 +2716,7 @@ export default function StudioPage() {
           <div className="hive-file-progress-label"><span className="hive-file-spinner" aria-hidden="true"/>{fileUploadStage}</div>
           <strong>{fileUploadPercent}%</strong>
           <progress value={fileUploadPercent} max={100} aria-label="Upload-Fortschritt"/>
+          {fileTransferring && <small aria-live="off">{fileUploadRate == null ? 'Upload-Geschwindigkeit wird gemessen …' : `${(fileUploadRate * 8 / 1e6).toFixed(2)} Mbit/s · ${formatStorage(fileUploadRate)}/s · ${fileUploadRate === 0 ? 'Wartet auf Daten' : fileUploadRate >= 625000 ? 'Schneller Upload' : 'Langsamer Upload'}`}</small>}
           <small>{fileUploadDone ? 'Jetzt kannst du die Dateien in der Projektliste bearbeiten und einzeln freigeben.' : `${(fileUploadBytes/1024/1024).toFixed(1)} von ${(fileDraft.files.reduce((sum,file)=>sum+file.size,0)/1024/1024).toFixed(1)} MB übertragen · Bitte diesen Tab offen lassen.`}</small>
         </div>}
         {fileUploadDone ? <button type="button" className="hsv-primary" onClick={()=>setFileOpen(false)}>Dateien ansehen <ArrowUpRight size={15}/></button> : <button className="hsv-primary" type="submit" disabled={fileUploading}>{fileUploading ? 'Wird hochgeladen …' : 'Als Entwurf hochladen'} {!fileUploading && <Check size={15}/>}</button>}
