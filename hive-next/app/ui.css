@@ -145,3 +145,212 @@ html[data-theme="dark"] {
     justify-content: space-between;
   }
 }
+
+
+/* HEAV design foundation — adapted from OpenAI Apps SDK UI 0.2.2.
+   https://github.com/openai/apps-sdk-ui/tree/main/src/styles
+   Namespaced tokens avoid Tailwind resets and preserve document editors.
+Copyright 2025 OpenAI
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the “Software”), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+*/
+:root, .share-portal[data-theme="light"] {
+  --oa-gray-0: #ffffff;
+  --oa-gray-25: #fcfcfc;
+  --oa-gray-50: #f9f9f9;
+  --oa-gray-75: #f3f3f3;
+  --oa-gray-100: #ededed;
+  --oa-gray-150: #dfdfdf;
+  --oa-gray-200: #cdcdcd;
+  --oa-gray-250: #b9b9b9;
+  --oa-gray-300: #afafaf;
+  --oa-gray-350: #9f9f9f;
+  --oa-gray-400: #8f8f8f;
+  --oa-gray-450: #767676;
+  --oa-gray-550: #4f4f4f;
+  --oa-gray-600: #414141;
+  --oa-gray-650: #393939;
+  --oa-gray-700: #303030;
+  --oa-gray-750: #282828;
+  --oa-gray-800: #212121;
+  --oa-gray-850: #1c1c1c;
+  --oa-gray-900: #181818;
+  --oa-gray-925: #161616;
+  --oa-gray-950: #131313;
+  --oa-gray-975: #101010;
+  --oa-gray-1000: #0d0d0d;
+  --oa-gray-500: #5d5d5d;
+  --oa-font: ui-sans-serif, -apple-system, system-ui, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --oa-spacing: 4px;
+  --oa-radius-control: 8px;
+  --oa-radius-menu: 12px;
+  --oa-radius-card: 16px;
+  --oa-radius-composer: 24px;
+  --oa-radius-pill: 9999px;
+  --oa-text-sm: 14px;
+  --oa-text-md: 16px;
+  --oa-focus: #0169cc;
+  --oa-success: #00692a;
+  --oa-danger: #911e1b;
+  --oa-warning: #923b0f;
+  --oa-success-bg: #d9f4e4;
+  --oa-danger-bg: #ffd9d9;
+  --oa-warning-bg: #ffe7d9;
+  --oa-canvas: var(--oa-gray-0);
+  --oa-sidebar: var(--oa-gray-50);
+  --oa-surface: var(--oa-gray-0);
+  --oa-elevated: var(--oa-gray-25);
+  --oa-muted: var(--oa-gray-100);
+  --oa-text: var(--oa-gray-1000);
+  --oa-text-secondary: var(--oa-gray-500);
+  --oa-border: var(--oa-gray-150);
+  --oa-primary: var(--oa-gray-900);
+  --oa-on-primary: var(--oa-gray-0);
+}
+html[data-theme="dark"], .share-portal:not([data-theme="light"]) {
+  --oa-gray-0: #0d0d0d;
+  --oa-gray-25: #101010;
+  --oa-gray-50: #131313;
+  --oa-gray-75: #161616;
+  --oa-gray-100: #181818;
+  --oa-gray-150: #1c1c1c;
+  --oa-gray-200: #212121;
+  --oa-gray-250: #282828;
+  --oa-gray-300: #303030;
+  --oa-gray-350: #393939;
+  --oa-gray-400: #414141;
+  --oa-gray-450: #4f4f4f;
+  --oa-gray-550: #767676;
+  --oa-gray-600: #8f8f8f;
+  --oa-gray-650: #9f9f9f;
+  --oa-gray-700: #afafaf;
+  --oa-gray-750: #b9b9b9;
+  --oa-gray-800: #cdcdcd;
+  --oa-gray-850: #dcdcdc;
+  --oa-gray-900: #ededed;
+  --oa-gray-925: #f3f3f3;
+  --oa-gray-950: #f3f3f3;
+  --oa-gray-975: #f9f9f9;
+  --oa-gray-1000: #ffffff;
+  --oa-gray-500: #5d5d5d;
+  --oa-focus: #0285ff;
+  --oa-success: #66d492;
+  --oa-danger: #ff8583;
+  --oa-warning: #ffb790;
+  --oa-success-bg: #173223;
+  --oa-danger-bg: #351d1d;
+  --oa-warning-bg: #39271c;
+  --oa-canvas: var(--oa-gray-200);
+  --oa-sidebar: var(--oa-gray-100);
+  --oa-surface: var(--oa-gray-250);
+  --oa-elevated: var(--oa-gray-300);
+  --oa-muted: var(--oa-gray-300);
+  --oa-text: var(--oa-gray-900);
+  --oa-text-secondary: var(--oa-gray-700);
+  --oa-border: var(--oa-gray-350);
+  --oa-primary: var(--oa-gray-950);
+  --oa-on-primary: var(--oa-gray-0);
+}
+@media screen {
+  html[data-theme], html[data-theme] body {
+    background: var(--oa-canvas);
+    color: var(--oa-text);
+    font-family: var(--oa-font);
+  }
+  /* The higher-specificity bridge replaces conflicting local palettes without
+     changing layouts, event handlers, form values, or payment states. */
+  html[data-theme], html[data-theme] body .hsv.hive-system-app.hive-flow-app {
+    --ui-background: var(--oa-canvas);
+    --ui-sidebar: var(--oa-sidebar);
+    --ui-card: var(--oa-surface);
+    --ui-foreground: var(--oa-text);
+    --ui-muted: var(--oa-muted);
+    --ui-muted-foreground: var(--oa-text-secondary);
+    --ui-border: var(--oa-border);
+    --ui-primary: var(--oa-primary);
+    --ui-primary-foreground: var(--oa-on-primary);
+    --hive-peach: var(--oa-surface);
+    --hive-mint: var(--oa-surface);
+    --hive-lilac: var(--oa-muted);
+    --hive-blue: var(--oa-surface);
+    --hive-success-ink: var(--oa-success);
+    --hive-success-bg: var(--oa-success-bg);
+    --hive-shadow: none;
+    --dark-canvas: var(--oa-canvas);
+    --dark-surface: var(--oa-surface);
+    --dark-raised: var(--oa-elevated);
+    --dark-border: var(--oa-border);
+    --dark-text: var(--oa-text);
+    --dark-muted: var(--oa-text-secondary);
+  }
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app {
+    font-family: var(--oa-font);
+    font-size: var(--oa-text-sm);
+    background: var(--ui-background);
+    color: var(--ui-foreground);
+  }
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-top { background: var(--ui-background); border-color: var(--ui-border); }
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-nav { background: var(--ui-sidebar); border-color: var(--ui-border); }
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-workspace-sidebar button { border-radius: var(--oa-radius-control); }
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-workspace-sidebar button:is(.on,:hover) { background: var(--ui-muted); color: var(--ui-foreground); }
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app :is(.hsv-heading h1,.hive-header-title,.hive-panel-heading h2) { font-family: var(--oa-font); font-weight: 600; letter-spacing: -.025em; }
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app :is(.hsv-primary,.hsv-secondary,.hsv-outline) { border-radius: var(--oa-radius-pill); font-weight: 500; }
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-primary:not([class*="danger"]):not([class*="destructive"]) { background: var(--ui-primary); color: var(--ui-primary-foreground); }
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app :is(.hsv-card,.hsv-panel,.hive-panel,.hsv-table,.hive-workspace-block,[data-slot="card"]):not(.hive-document *) { border-color: var(--ui-border); border-radius: var(--oa-radius-card); box-shadow: none; }
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app :is(.hsv-dialog,.hive-search-dialog,.hsv-toast,[data-slot="dropdown-menu-content"],[data-slot="popover-content"]) { border-color: var(--ui-border); border-radius: var(--oa-radius-card); }
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-composer { border-radius: var(--oa-radius-composer); background: var(--ui-card); border-color: var(--ui-border); }
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-status.status-paid { background: var(--oa-success-bg); color: var(--oa-success); border-color: transparent; }
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-status.status-overdue { background: var(--oa-danger-bg); color: var(--oa-danger); border-color: transparent; }
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-status.status-accepted { background: var(--oa-success-bg); color: var(--oa-success); border-color: transparent; }
+  html[data-theme] body :is(.hsv,.auth-shell,.account-shell,.share-portal) :is(button,a,input,select,textarea):focus-visible { outline: 2px solid var(--oa-focus); outline-offset: 3px; }
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-composer-field > input:focus-visible { outline: none; }
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-composer:focus-within { outline: 2px solid var(--oa-focus); outline-offset: 2px; }
+  /* Auth and account share the same design language. */
+  html[data-theme] body :is(.auth-shell,.account-shell,.auth-panel) { background: var(--oa-canvas); color: var(--oa-text); font-family: var(--oa-font); }
+  html[data-theme] body .auth-brand { background: var(--oa-sidebar); color: var(--oa-text); border-right: 1px solid var(--oa-border); }
+  html[data-theme] body .auth-brand :is(.auth-wordmark,h1) { color: var(--oa-text); font-family: var(--oa-font); }
+  html[data-theme] body .auth-brand :is(p,small,.auth-kicker) { color: var(--oa-text-secondary); }
+  html[data-theme] body .auth-brand-top .hive-theme-toggle { color: var(--oa-text-secondary); border-color: var(--oa-border); }
+  html[data-theme] body :is(.hive-login-form,.auth-setup,.account-link-card,.account-head) { background: var(--oa-surface); color: var(--oa-text); border-color: var(--oa-border); border-radius: var(--oa-radius-card); }
+  html[data-theme] body :is(.hive-login-form,.account-link-form) input:not([type=checkbox]):not([type=radio]) { background: var(--oa-canvas); color: var(--oa-text); border-color: var(--oa-border); border-radius: var(--oa-radius-control); }
+  html[data-theme] body :is(.hive-login-form>button,.account-link-form>button,.hive-signout) { background: var(--oa-primary); color: var(--oa-on-primary); border-color: var(--oa-primary); border-radius: var(--oa-radius-pill); }
+  /* Shared client portal stays dark by default, preserving the existing layout,
+     offer acceptance, media viewer and downloadable PDF. */
+  html[data-theme] body .share-portal { color-scheme: dark; background: var(--oa-canvas); color: var(--oa-text); font-family: var(--oa-font); }
+  html[data-theme] body .share-portal :is(header,footer) { background: var(--oa-sidebar); border-color: var(--oa-border); }
+  html[data-theme] body .share-portal :is(.share-next-step,.share-projects article,.share-record,.share-invoice,.share-media-card,.share-confirm) { background: var(--oa-surface); border-color: var(--oa-border); border-radius: var(--oa-radius-card); color: var(--oa-text); }
+  html[data-theme] body .share-portal :is(.share-hero p,.share-hero small,.share-record p,.share-record small,.share-invoice small,.share-projects article p,.share-projects article small,.share-next-step p,.share-next-step small,.share-section-head>span,.share-hero>span,.share-empty,.share-media-card small,.share-confirm p) { color: var(--oa-text-secondary); }
+  html[data-theme] body .share-portal :is(.share-offer-group,.share-offer-line,.share-total,.share-line,nav,.share-record-top>span) { border-color: var(--oa-border); }
+  html[data-theme] body .share-portal :is(.share-offer-actions button,.share-next-step button,.share-invoice>button,.share-viewer button) { border-radius: var(--oa-radius-pill); border: 1px solid var(--oa-border); font-weight: 500; }
+  html[data-theme] body .share-portal :is(.share-offer-actions button,.share-next-step button):not(.share-primary) { background: var(--oa-surface); color: var(--oa-text); }
+  html[data-theme] body .share-portal :is(.share-primary,.share-invoice>button,.share-viewer button) { background: var(--oa-primary); color: var(--oa-on-primary); border-color: var(--oa-primary); }
+  html[data-theme] body .share-portal .share-projects article a { color: var(--oa-text); text-decoration: underline; text-underline-offset: 3px; }
+  html[data-theme] body .share-portal nav button:hover { background: var(--oa-muted); }
+  html[data-theme] body .share-portal .share-hero h1 { font-weight: 600; letter-spacing: -.035em; }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+  html[data-theme] body :is(.hsv,.share-portal,.auth-shell,.account-shell) *, 
+  html[data-theme] body :is(.hsv,.share-portal,.auth-shell,.account-shell) *::before,
+  html[data-theme] body :is(.hsv,.share-portal,.auth-shell,.account-shell) *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
