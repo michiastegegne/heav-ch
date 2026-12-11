@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseBusiness, Building2, Check, CircleCheck, ChevronDown, Clock3, CreditCard, FileText,
-  HardDrive, Image, Video, Palette, Sun, LayoutDashboard, Mail, Menu, Package, PanelLeft, Paperclip, Pencil, Plus, SquarePen, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, Trash2, Users, X,
+  Bell, HardDrive, Image, Video, Palette, Sun, LayoutDashboard, Mail, Menu, Package, PanelLeft, Paperclip, Pencil, Plus, SquarePen, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, Trash2, Users, X,
 } from 'lucide-react';
 import { createPublicSupabaseBrowserClient } from '@/lib/supabase/public-browser';
 import ThemeToggle from '@/app/components/theme-toggle';
@@ -235,6 +235,86 @@ function StorageOverview({ workspaceId }: { workspaceId:string }) {
       {usage.unknownSizes > 0 && <p className="hive-storage-caption">{usage.unknownSizes} Dateien ohne gespeicherte Grössenangabe.</p>}
     </> : <p role="status">{failed ? 'Speicherbelegung konnte nicht geladen werden.' : 'Speicherbelegung wird geladen …'}</p>}
   </section>;
+}
+
+function StudioNotifications({ workspaceId, canViewFinance, onNavigate }: {
+  workspaceId:string; canViewFinance:boolean; onNavigate:(tab:Tab)=>void;
+}) {
+  const key = `heav.notifications.${workspaceId}`;
+  const [seen, setSeen] = useState<string[]>([]);
+  const [events, setEvents] = useState<UnifiedActivity[]>([]);
+  const [storage, setStorage] = useState<StorageUsage | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    try {
+      const saved:unknown = JSON.parse(localStorage.getItem(key) || '[]');
+      if (Array.isArray(saved)) setSeen(saved.filter((id):id is string => typeof id==='string'));
+    } catch { /* Browser storage is optional. */ }
+    let active=true;
+    let pending=false;
+    const refresh=async () => {
+      if (pending || document.hidden) return;
+      pending=true;
+      const query=encodeURIComponent(workspaceId);
+      const [activity, usage]=await Promise.allSettled([
+        canViewFinance ? requestJson<{activity:UnifiedActivity[]}>(`/api/hive/activity?workspace=${query}&important=1`) : Promise.resolve({ activity:[] }),
+        requestJson<StorageUsage>(`/api/hive/storage?workspace=${query}`),
+      ]);
+      pending=false;
+      if (!active) return;
+      if (activity.status==='fulfilled') setEvents(activity.value.activity);
+      if (usage.status==='fulfilled') {
+        const result=usage.value;
+        setStorage(result);
+        const used=result.bytes.photos+result.bytes.videos+result.bytes.other;
+        if (result.unknownSizes===0 && used/result.budgetBytes < .9) {
+          setSeen(current => {
+            const next=current.filter(id=>id!=='storage-90' && id!=='storage-full');
+            if (next.length!==current.length) {
+              try { localStorage.setItem(key, JSON.stringify(next)); } catch {}
+              return next;
+            }
+            return current;
+          });
+        }
+      }
+      setFailed(activity.status==='rejected' || usage.status==='rejected');
+      setLoaded(true);
+    };
+    void refresh();
+    const timer=window.setInterval(refresh,60000);
+    document.addEventListener('visibilitychange',refresh);
+    return () => { active=false; window.clearInterval(timer); document.removeEventListener('visibilitychange',refresh); };
+  }, [workspaceId, canViewFinance, key]);
+  const ratio=storage ? (storage.bytes.photos+storage.bytes.videos+storage.bytes.other)/storage.budgetBytes : 0;
+  const items:{id:string; title:string; detail:string; tab:Tab}[]=events.map(event=>({
+    id:`${event.source}-${event.id}`, title:event.summary,
+    detail:new Date(event.createdAt).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'}),
+    tab:event.source==='offer'?'offers':'invoices',
+  }));
+  if (ratio>=.9) items.unshift({
+    id:ratio>=1?'storage-full':'storage-90',
+    title:ratio>=1?'Portalbudget erreicht':'Portalspeicher fast voll',
+    detail:`${Math.floor(ratio*100)} % von ${formatStorage(storage!.budgetBytes)} belegt`, tab:'branding',
+  });
+  const unread=items.filter(item=>!seen.includes(item.id)).length;
+  function markRead(ids:string[]) {
+    const next=[...new Set([...seen,...ids])].slice(-250);
+    setSeen(next);
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch {}
+  }
+  return <details className="hive-notifications">
+    <summary aria-label={unread ? `Benachrichtigungen, ${unread} ungelesen` : 'Benachrichtigungen'}><Bell size={20}/>{unread>0 && <span>{unread}</span>}</summary>
+    <section aria-label="Benachrichtigungen">
+      <header><strong>Benachrichtigungen</strong>{unread>0 && <button type="button" onClick={()=>markRead(items.map(item=>item.id))}>Alle gelesen</button>}</header>
+      {!items.length && <p>{!loaded?'Wird geladen …':failed?'Benachrichtigungen konnten nicht vollständig geladen werden.':'Keine wichtigen Meldungen.'}</p>}
+      {items.map(item=><button key={item.id} type="button" className="hive-notification-item" data-unread={!seen.includes(item.id)}
+        onClick={event=>{ markRead([item.id]); event.currentTarget.closest('details')?.removeAttribute('open'); onNavigate(item.tab); }}>
+        <strong>{item.title}</strong><small>{item.detail}</small>
+      </button>)}
+    </section>
+  </details>;
 }
 
 export default function StudioPage() {
@@ -2181,7 +2261,7 @@ export default function StudioPage() {
       <button className="hive-sidebar-toggle" aria-label={sidebarCollapsed?'Seitenleiste öffnen':'Seitenleiste einklappen'} aria-expanded={!sidebarCollapsed} onClick={()=>setSidebarCollapsed(value=>!value)}><PanelLeft size={20}/></button>
       <button className="hive-mobile-menu-toggle" aria-label="Menü öffnen" aria-expanded={mobileMenuOpen} onClick={()=>setMobileMenuOpen(true)}><Menu size={21}/></button>
       <div className="hsv-identity"><span className="hive-header-title">Hive</span><select aria-label="Business auswählen" value={activeWorkspaceId} onChange={event=>switchWorkspace(event.target.value,tab==='businesses'?'businesses':tab)}>{workspaces.map(workspace=><option key={workspace.id} value={workspace.id}>{workspaceLabel(workspace)}</option>)}</select></div>
-      <div className="hive-header-actions"><button className="hive-mobile-search" aria-label="Workspace durchsuchen" onClick={()=>setSearchOpen(true)}><Search size={20}/></button><ThemeToggle/><button className="hive-header-new" aria-label="Neu erstellen" onClick={()=>setQuickCreateOpen(true)}><SquarePen size={20}/></button></div>
+      <div className="hive-header-actions"><button className="hive-mobile-search" aria-label="Workspace durchsuchen" onClick={()=>setSearchOpen(true)}><Search size={20}/></button>{activeWorkspaceId && <StudioNotifications key={activeWorkspaceId} workspaceId={activeWorkspaceId} canViewFinance={canViewFinance} onNavigate={view=>{ if(view==='branding') setSettingsMobileView('data'); setTab(view); }}/>}<ThemeToggle/><button className="hive-header-new" aria-label="Neu erstellen" onClick={()=>setQuickCreateOpen(true)}><SquarePen size={20}/></button></div>
     </header>
 
     <div className="hsv-layout">

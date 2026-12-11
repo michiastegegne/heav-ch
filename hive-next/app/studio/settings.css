@@ -64,3 +64,16 @@
   .hive-storage-breakdown > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .hive-storage-breakdown dd { margin: 0; }
 }
+
+.hive-notifications { position: relative; }
+.hive-notifications summary { position: relative; display: grid; place-items: center; min-width: 42px; min-height: 42px; cursor: pointer; list-style: none; }
+.hive-notifications summary::-webkit-details-marker { display: none; }
+.hive-notifications summary span { position: absolute; top: 1px; right: 0; min-width: 17px; padding: 0 4px; border-radius: 20px; background: #8879ed; color: #101014; text-align: center; font-size: 11px; font-weight: 700; }
+.hive-notifications section { position: absolute; z-index: 30; right: 0; top: calc(100% + 8px); width: min(350px, calc(100vw - 28px)); max-height: min(440px, 65vh); overflow: auto; padding: 14px; border: 1px solid color-mix(in srgb, currentColor 16%, transparent); border-radius: 14px; background: #fff; color: #202020; box-shadow: 0 12px 32px #0003; }
+html[data-theme="dark"] .hive-notifications section { background: #222; color: #f2f2f2; }
+.hive-notifications section header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.hive-notifications section button { border: 0; background: none; color: inherit; cursor: pointer; }
+.hive-notifications section .hive-notification-item { display: grid; gap: 4px; text-align: left; width: 100%; padding: 10px; border-radius: 8px; }
+.hive-notifications .hive-notification-item[data-unread="true"], .hive-notifications .hive-notification-item:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+.hive-notifications small { opacity: .75; }
+@media (max-width: 540px) { .hive-notifications section { position: fixed; right: 14px; top: 66px; } }
