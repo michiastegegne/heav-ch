@@ -20,14 +20,13 @@ const money=(value:number,currency="CHF")=>new Intl.NumberFormat("de-CH",{style:
 const name=(item:Related)=>item.customers?.company||item.customers?.contact_name||"Kunde";
 const date=(value:string)=>new Intl.DateTimeFormat("de-CH",{day:"2-digit",month:"short"}).format(new Date(value+"T12:00:00"));
 
-export default function WorkspaceOverview({invoices,projects,customerCount,offers,currency,activity,canViewFinance,onNavigate,onProject,onCreateProject,onSearch,onCreate}:Props) {
+export default function WorkspaceOverview({invoices,projects,customerCount,offers,currency,activity,canViewFinance,onNavigate,onProject,onCreateProject,onSearch,onCreate,onUpload,onCreateInvoice,onCreateCustomer}:Props) {
  const [query,setQuery]=useState("");
  const open=invoices.filter(i=>i.status==='sent'||i.status==='overdue');
  const amount=(value:number)=>Math.max(0,Number(value)||0);
  const sameCurrency=invoices.filter(i=>i.currency===currency);
  const billed=sameCurrency.filter(i=>['sent','overdue','paid'].includes(i.status));
  const outstanding=billed.filter(i=>i.status!=='paid').reduce((sum,i)=>sum+amount(i.total_rappen),0);
- const paid=billed.filter(i=>i.status==='paid').reduce((sum,i)=>sum+amount(i.total_rappen),0);
  const validOffers=offers.filter(o=>['draft','sent','accepted'].includes(o.status));
  const projectIds=new Set(projects.map(p=>p.id));
  const linkedProject=(id:string|null)=>Boolean(id&&projectIds.has(id));
