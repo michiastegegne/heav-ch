@@ -65,6 +65,15 @@ const status = (value) => ({ sent: "Offen", paid: "Bezahlt", overdue: "Überfäl
 const kind = (value) => ({ image: "BILD", video: "VIDEO", gallery: "GALERIE", offer: "OFFERTE", document: "DOKUMENT" })[value] || "DATEI";
 
 function empty(message) { return `<p class="empty">${esc(message)}</p>`; }
+function lightroomAlbumLink(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:") return "";
+    if (url.hostname === "lightroom.adobe.com" && /^\/shares\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)) return url.href;
+    if (url.hostname === "adobe.ly" && /^\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)) return url.href;
+  } catch { /* No Lightroom album attached. */ }
+  return "";
+}
 function renderNextStep(offers, invoices, files) {
   const target = document.querySelector("#portal-next-step");
   if (!target) return;
@@ -95,7 +104,7 @@ function renderNextStep(offers, invoices, files) {
 }
 function renderProjects(projects) {
   projectCount.textContent = `${projects.length} ${projects.length === 1 ? "Projekt" : "Projekte"}`;
-  projectsEl.innerHTML = projects.length ? projects.map((project) => `<article class="project-card"><div><span>${esc(status(project.status))}</span><h3>${esc(project.title)}</h3><p>${esc(project.description || "Details und Delivery-Dateien werden hier bereitgestellt.")}</p></div><div class="project-meta"><span>${date(project.start_date)}</span><span>${project.due_date ? `bis ${date(project.due_date)}` : ""}</span></div></article>`).join("") : empty("Aktuell ist noch kein Projekt zugewiesen. Sobald HEAV ein Projekt freigibt, erscheint es hier.");
+  projectsEl.innerHTML = projects.length ? projects.map((project) => `<article class="project-card"><div><span>${esc(status(project.status))}</span><h3>${esc(project.title)}</h3><p>${esc(project.description || "Details und Delivery-Dateien werden hier bereitgestellt.")}</p>${lightroomAlbumLink(project.lightroom_album_url) ? `<a class="lightroom-album-link" href="${esc(lightroomAlbumLink(project.lightroom_album_url))}" target="_blank" rel="noopener noreferrer">Fotogalerie in Lightroom öffnen ↗</a>` : ""}</div><div class="project-meta"><span>${date(project.start_date)}</span><span>${project.due_date ? `bis ${date(project.due_date)}` : ""}</span></div></article>`).join("") : empty("Aktuell ist noch kein Projekt zugewiesen. Sobald HEAV ein Projekt freigibt, erscheint es hier.");
 }
 function renderInvoices(invoices) {
   invoicesEl.innerHTML = invoices.length ? invoices.map((invoice) => `<article class="record"><div><strong>${esc(invoice.invoice_number)}</strong><small>Fällig ${date(invoice.due_date)} · ${chf(invoice.total_rappen)}</small><div class="portal-document-actions"><button class="text-button" type="button" data-invoice-preview="${esc(invoice.id)}">Vorschau</button><button class="text-button" type="button" data-invoice-download="${esc(invoice.id)}">PDF herunterladen</button></div></div><span class="status ${esc(invoiceDisplayStatus(invoice))}">${esc(invoiceDisplayLabel(invoiceDisplayStatus(invoice)) || status(invoiceDisplayStatus(invoice)))}</span></article>`).join("") : empty("Für dieses Kundenkonto sind aktuell keine Rechnungen freigegeben.");
@@ -259,7 +268,7 @@ async function loadCustomerData(membership) {
   const customerId = membership.customer_id;
   const departmentId = membership.department_id;
   const [projects, invoices, files, offers, selections] = await Promise.all([
-    supabase.from("projects").select("id,title,description,status,start_date,due_date").eq("customer_id", customerId).eq("department_id", departmentId).order("created_at", { ascending: false }),
+    supabase.from("projects").select("id,title,description,status,start_date,due_date,lightroom_album_url").eq("customer_id", customerId).eq("department_id", departmentId).order("created_at", { ascending: false }),
     supabase.from("invoices").select("id,invoice_number,due_date,total_rappen,status").eq("customer_id", customerId).eq("department_id", departmentId).order("issue_date", { ascending: false }),
     supabase.from("customer_files").select("id,workspace_id,project_id,title,original_filename,storage_bucket,storage_path,preview_blob_path,kind,download_enabled").eq("customer_id", customerId).eq("department_id", departmentId).order("published_at", { ascending: false }),
     supabase.from("offers").select("id,offer_number,title,valid_until,status,notes,terms,total_rappen,accepted_at,offer_items(id,position,description,quantity,unit_price_rappen)").eq("customer_id", customerId).eq("department_id", departmentId).order("issue_date", { ascending: false }),
