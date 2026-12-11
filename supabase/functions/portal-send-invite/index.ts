@@ -184,7 +184,6 @@ Deno.serve(async (request) => {
         type: "magiclink", email, options: { redirectTo: "https://heav.ch/login/" },
       });
       if (linkError || !loginLink?.properties?.action_link) throw linkError || new Error("Login link could not be created.");
-      await sendPortalEmail(email, loginLink.properties.action_link);
       await activateExistingPortalAccount(service, {
         ownerId: customer.owner_id,
         workspaceId: customer.workspace_id,
@@ -192,6 +191,7 @@ Deno.serve(async (request) => {
         departmentId: department.id,
         userId: existingAuthUser.id,
       });
+      await sendPortalEmail(email, loginLink.properties.action_link);
       return reply({
         ok: true,
         email,
@@ -236,19 +236,8 @@ Deno.serve(async (request) => {
         .update({ revoked_at: new Date().toISOString() })
         .eq("id", allowlist.id);
       return reply({
-        error: "Invitation email could not be sent. Check the configured Auth email sender.",
+        error: "Portal invitation could not be created.",
       }, 400, headers);
-    }
-
-    try {
-      if (!invitation.properties?.action_link) throw new Error("Invite link missing.");
-      await sendPortalEmail(email, invitation.properties.action_link);
-    } catch (mailError) {
-      await Promise.all([
-        service.from("customer_portal_invites").update({ revoked_at: new Date().toISOString() }).eq("id", allowlist.id),
-        service.auth.admin.deleteUser(invitation.user.id),
-      ]);
-      throw mailError;
     }
 
     const { error: membershipError } = await service
@@ -272,6 +261,24 @@ Deno.serve(async (request) => {
       throw membershipError;
     }
 
+    try {
+      if (!invitation.properties?.action_link) throw new Error("Invite link missing.");
+      await sendPortalEmail(email, invitation.properties.action_link);
+    } catch (mailError) {
+      await Promise.all([
+        service.from("customer_portal_memberships")
+          .delete()
+          .eq("workspace_id", customer.workspace_id)
+          .eq("customer_id", customer.id)
+          .eq("department_id", department.id)
+          .eq("user_id", invitation.user.id),
+        service.from("customer_portal_invites")
+          .update({ revoked_at: new Date().toISOString() })
+          .eq("id", allowlist.id),
+        service.auth.admin.deleteUser(invitation.user.id),
+      ]);
+      throw mailError;
+    }
     await service
       .from("customer_portal_invites")
       .update({ accepted_at: new Date().toISOString() })

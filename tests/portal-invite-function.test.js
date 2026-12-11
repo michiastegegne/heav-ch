@@ -14,5 +14,6 @@ test("Portal-Einladungen sind workspace-autorisiert, versenden eine HEAV-Mail un
   assert.match(source, /https:\/\/heav\.ch\/login\//);
   assert.match(source, /api\.resend\.com\/emails/);
   assert.match(source, /role="presentation"/);
+  assert.ok(source.indexOf("const { error: membershipError }") < source.indexOf("await sendPortalEmail(email, invitation.properties.action_link)"));
   assert.doesNotMatch(source, /temporary password/i);
 });
