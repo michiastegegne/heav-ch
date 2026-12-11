@@ -91,9 +91,10 @@ Deno.serve(async (request) => {
         .limit(1),
     ]);
     if (membershipError || ownerError) throw membershipError || ownerError;
-    const workspace = memberships?.[0] || ownerWorkspaces?.[0];
-    if (!workspace) return reply(genericReply, 200, headers);
-    await assertWorkspaceEmailAllowed(service, workspace.workspace_id || workspace.id);
+    const workspaceId = memberships?.[0]?.workspace_id || ownerWorkspaces?.[0]?.id;
+    const ownerId = memberships?.[0]?.owner_id || ownerWorkspaces?.[0]?.owner_id;
+    if (!workspaceId || !ownerId) return reply(genericReply, 200, headers);
+    await assertWorkspaceEmailAllowed(service, workspaceId);
 
     // A per-address cooldown limits accidental duplicate delivery and abuse.
     const cooldownSince = new Date(Date.now() - 60_000).toISOString();
@@ -124,7 +125,7 @@ Deno.serve(async (request) => {
     });
     const providerResult = await response.json().catch(() => ({}));
     await logEmail(service, {
-      owner_id: workspace.owner_id,
+      owner_id: ownerId,
       template_key: "portal_login",
       status: response.ok ? "sent" : "failed",
       recipient_email: email,
