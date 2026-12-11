@@ -446,3 +446,111 @@ html[data-theme="dark"], .share-portal:not([data-theme="light"]) {
   .ref-summary-small button strong{font-size:25px}
  }
 }
+
+
+/* Approved Overview design — shared product surfaces, not printable documents.
+   Keep the workspace's existing component structure, responsive grid and actions. */
+@media screen {
+ html[data-theme] {
+  --ref-app-bg:#fff;--ref-app-panel:#f7f7f7;--ref-app-raised:#fff;--ref-app-edge:#e0e0e0;--ref-app-ink:#171717;--ref-app-muted:#686868;--ref-app-hover:#ededed;--ref-app-green:#087b39;--ref-app-orange:#b65315;
+ }
+ html[data-theme="dark"] {
+  --ref-app-bg:#181818;--ref-app-panel:#363636;--ref-app-raised:#292929;--ref-app-edge:#464646;--ref-app-ink:#fff;--ref-app-muted:#b0b0b0;--ref-app-hover:#454545;--ref-app-green:#19a855;--ref-app-orange:#ef823f;
+ }
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app {
+  --ui-background:var(--ref-app-bg);--ui-card:var(--ref-app-panel);--ui-border:var(--ref-app-edge);--ui-foreground:var(--ref-app-ink);--ui-muted-foreground:var(--ref-app-muted);--ui-muted:var(--ref-app-hover);
+  --hive-ink:var(--ref-app-ink);--hive-muted:var(--ref-app-muted);--hive-line:var(--ref-app-edge);--hive-soft:var(--ref-app-hover);
+  --studio-line:var(--ref-app-edge);--studio-muted:var(--ref-app-muted);--studio-soft:var(--ref-app-hover);
+  --ink:var(--ref-app-ink);--muted:var(--ref-app-muted);--line:var(--ref-app-edge);--surface:var(--ref-app-panel);
+ }
+ /* Module headers align to Overview's content width and hierarchy. */
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-main {max-width:1120px;min-width:0}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app:not([data-view=overview]) .hsv-heading{margin:0 0 25px;gap:20px;align-items:center}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-heading h1{font-size:clamp(32px,3.6vw,44px);line-height:1.13;letter-spacing:-.035em;font-weight:650;margin:0 0 6px}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-heading p{font-size:15px;line-height:1.45;color:var(--ref-app-muted)}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-rowtop{border:0;margin:0 0 12px;padding:0;min-height:40px}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-rowtop>strong{font-size:14px;font-weight:500;color:var(--ref-app-muted)}
+ /* One continuous surface per directory rather than a separate card for each record. */
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-main .hsv-table{border:1px solid var(--ref-app-edge);background:var(--ref-app-panel);border-radius:18px;padding:0 20px;overflow:visible}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-main .hsv-table>div:not(.hive-no-results){background:transparent;border:0;border-bottom:1px solid var(--ref-app-edge);border-radius:0;box-shadow:none;margin:0;padding:16px 0;min-height:72px}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-main .hsv-table>div:last-child{border-bottom:0}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-main .hsv-table>div:not(.hive-no-results):hover{background:color-mix(in srgb,var(--ref-app-hover) 35%,transparent)}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-main .hsv-grow strong{font-size:15px;line-height:1.4;font-weight:550;color:var(--ref-app-ink)}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-main .hsv-grow small{font-size:13px;line-height:1.4;color:var(--ref-app-muted)}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-main .hsv-letter{width:40px;height:40px;border:0;border-radius:12px;background:var(--ref-hero);color:var(--ref-app-ink);flex:none}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-main .hsv-table :is(.hive-table-amount,.hive-table-date){font-variant-numeric:tabular-nums}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-table-labels{padding:12px 20px;font-size:12px;font-weight:400;color:var(--ref-app-muted);text-transform:none;letter-spacing:0;background:transparent;border:0}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-record-actions{gap:4px;flex-wrap:wrap;align-items:center}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-record-actions button{border:0;background:transparent;color:var(--ref-app-muted);border-radius:9999px;font-size:12px;font-weight:500;padding:8px 10px;min-height:34px;white-space:nowrap;box-shadow:none}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-record-actions button:hover{background:var(--ref-app-hover);color:var(--ref-app-ink)}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-record-actions button:first-child:not([aria-haspopup]){border:1px solid var(--ref-app-edge);color:var(--ref-app-ink);background:transparent}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-record-actions button[aria-label*="löschen"]:hover{color:var(--oa-danger);background:var(--oa-danger-bg)}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-customer-row .hive-project-identity button{font-size:15px;font-weight:550}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app :is(.hive-customer-contacts,.hive-customer-place){font-size:13px;line-height:1.4}
+ /* Neutral primary / outline / ghost controls; preserve destructive variants. */
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-primary{background:var(--ui-primary);color:var(--ui-primary-foreground);border-radius:9999px;min-height:42px;padding:10px 17px;font-weight:500;box-shadow:none}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app :is(.hsv-outline,.hsv-secondary){border:1px solid var(--ref-app-edge);background:transparent;color:var(--ref-app-ink);min-height:40px;border-radius:9999px;box-shadow:none}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app :is(.hsv-outline,.hsv-secondary):hover{background:var(--ref-app-hover)}
+ html[data-theme] :is(.hsv.hive-system-app,.crm-menu) [data-slot="button"][data-variant="outline"]{border-radius:9999px;border-color:var(--ref-app-edge);background:transparent;color:var(--ref-app-ink);box-shadow:none}
+ html[data-theme] :is(.hsv.hive-system-app,.crm-menu) [data-slot="button"][data-variant="default"]{border-radius:9999px;box-shadow:none}
+ html[data-theme] :is(.hsv.hive-system-app,.crm-menu) [data-slot="button"][data-variant="ghost"]{border-radius:9999px}
+ html[data-theme] .crm-menu{background:var(--ref-app-raised);color:var(--ref-app-ink);border:1px solid var(--ref-app-edge);border-radius:12px;padding:5px;box-shadow:0 8px 30px #0003}
+ html[data-theme] .crm-menu [role="menuitem"]{border-radius:8px;font-size:14px}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app :is(.hive-list-tools>label,.hive-portal-directory-search){border:1px solid var(--ref-app-edge);background:transparent;border-radius:9999px;min-height:43px;padding-inline:15px}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-list-tools input{background:transparent;font-size:14px}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app :is(.hsv-dialog,.hsv-branding,.hive-settings-section,.hive-project-form) :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]),select,textarea){border:1px solid var(--ref-app-edge);background:var(--ref-app-bg);color:var(--ref-app-ink);border-radius:12px;font-size:14px;box-shadow:none}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app :is(.hsv-dialog,.hsv-branding,.hive-settings-section) label{font-size:13px;font-weight:500;color:var(--ref-app-muted)}
+ /* Projects, calendar, settings, businesses, email and portal share the same surface. */
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app :is(.hive-clean-project-card,.hive-project-calendar,.hive-business-card,.hive-storage-card,.hive-portal-directory,.hive-portal-customer-summary,.hive-portal-project-summary,.hive-portal-section,.hive-portal-project-grid>button,.hive-portal-customer-grid>button,.hive-lightroom-panel,.hive-email-mobile-section .hsv-branding,.hsv-intro){background:var(--ref-app-panel);color:var(--ref-app-ink);border:1px solid var(--ref-app-edge);border-radius:18px;box-shadow:none}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-project-column{background:transparent;border-color:var(--ref-app-edge)}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app :is(.hive-calendar-day,.hive-calendar-toolbar,.hive-business-card>header,.hive-business-operational,.hive-business-finance,.hive-portal-directory-columns,.hive-portal-directory-row){border-color:var(--ref-app-edge)}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-business-card>header strong{font-size:18px;font-weight:600}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-portal-directory-top h2{font-size:19px;font-weight:600}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-portal-directory-columns{font-size:12px;letter-spacing:0;text-transform:none;background:transparent;color:var(--ref-app-muted)}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-portal-directory-row{background:transparent;color:var(--ref-app-ink);border-radius:0}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-portal-directory-row:hover{background:var(--ref-app-hover)}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-portal-directory-status{border:0;border-radius:9999px;background:var(--ref-app-hover);color:var(--ref-app-muted)}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-portal-directory-status.is-live{color:var(--ref-app-green);background:color-mix(in srgb,var(--ref-app-green) 16%,var(--ref-app-panel))}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-email-mobile-section .hsv-branding{padding:20px;max-width:none}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-settings-layout{max-width:none;gap:18px}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-settings-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:6px;background:var(--ref-app-panel);border:1px solid var(--ref-app-edge);border-radius:18px;padding:10px}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-settings-nav button{border:0;border-radius:12px;font-size:14px;color:var(--ref-app-muted);font-weight:500}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-settings-nav button[aria-current]{background:var(--ref-app-hover);color:var(--ref-app-ink)}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-settings-section[data-mobile-active="true"]{display:grid;gap:16px;background:var(--ref-app-panel);border:1px solid var(--ref-app-edge);border-radius:18px;padding:22px}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-settings-section[data-mobile-active="false"]{display:none}
+ /* Modal and invoice/offer editor chrome only; never modify paper/PDF content. */
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app :is(.hsv-dialog,.hive-search-dialog,.hive-notifications){background:var(--ref-app-panel);color:var(--ref-app-ink);border:1px solid var(--ref-app-edge);border-radius:20px;box-shadow:0 16px 55px #0004}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-dialog h2{font-size:25px;font-weight:600;letter-spacing:-.025em}
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-notification-item{border-color:var(--ref-app-edge)}
+ html[data-theme] body .hsv.hive-system-app .hive-document{--doc-bg:var(--ref-app-bg);--doc-surface:var(--ref-app-panel);--doc-input:var(--ref-app-bg);--doc-line:var(--ref-app-edge);--doc-text:var(--ref-app-ink);--doc-muted:var(--ref-app-muted);--doc-strong:var(--ui-primary);--doc-on-strong:var(--ui-primary-foreground);font-family:var(--oa-font)}
+ html[data-theme] body .hsv.hive-system-app .hive-document :is(.hive-document-section,.hive-document-summary){border-radius:18px;box-shadow:none}
+ html[data-theme] body .hsv.hive-system-app .hive-document :is(input,textarea,select){font-family:var(--oa-font);border-radius:12px}
+ html[data-theme] body .hsv.hive-system-app .hive-document :is(.hive-document-save,.hive-document-cancel,.hive-document-add){border-radius:9999px}
+ /* Shared client portal — same surfaces, still independent of workspace data and acceptance logic. */
+ html[data-theme] body .share-portal{--ref-app-bg:#181818;--ref-app-panel:#363636;--ref-app-edge:#464646;--ref-app-ink:#fff;--ref-app-muted:#b0b0b0;--ref-app-hover:#454545;background:var(--ref-app-bg);color:var(--ref-app-ink)}
+ html[data-theme] body .share-portal header{background:#202020;border-color:var(--ref-app-edge)}
+ html[data-theme] body .share-portal main{max-width:1000px;padding-top:44px}
+ html[data-theme] body .share-portal .share-hero h1{font-size:clamp(32px,5vw,46px);font-weight:650;letter-spacing:-.035em}
+ html[data-theme] body .share-portal :is(.share-projects article,.share-record,.share-invoice,.share-next-step,.share-confirm,.share-media-card){background:var(--ref-app-panel);border:1px solid var(--ref-app-edge);color:var(--ref-app-ink);border-radius:18px}
+ html[data-theme] body .share-portal :is(.share-section-head h2,.share-record h3,.share-projects article h3){font-weight:600;letter-spacing:-.02em}
+ html[data-theme] body .share-portal .share-section-head h2{font-size:23px}
+ html[data-theme] body .share-portal :is(.share-record p,.share-record small,.share-projects article p,.share-projects article small,.share-hero p,.share-hero small,.share-section-head>span){color:var(--ref-app-muted)}
+ html[data-theme] body .share-portal :is(.share-offer-line,.share-offer-group,.share-line,.share-total,nav){border-color:var(--ref-app-edge)}
+ html[data-theme] body .share-portal :is(.share-offer-actions button,.share-next-step button,.share-invoice>button){border-radius:9999px;min-height:42px;font-size:14px}
+ html[data-theme] body .share-portal .share-primary{background:#fff;color:#181818;border-color:#fff}
+ html[data-theme] body .share-portal .share-dot{color:var(--ref-app-ink)}
+ @media(max-width:760px){
+  html[data-theme=dark]{--ref-app-bg:#161819;--ref-app-panel:#202223;--ref-app-edge:#323536;--ref-app-hover:#303334}
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app:not([data-view=overview]) .hsv-main{padding:16px 16px calc(100px + env(safe-area-inset-bottom))}
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-heading{flex-wrap:wrap}
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-heading h1{font-size:34px}
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-main .hsv-table{padding:0 13px}
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hsv-main .hsv-table>div:not(.hive-no-results){padding:13px 0;min-height:64px}
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-record-actions button{min-height:44px}
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-settings-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-settings-section[data-mobile-active="true"]{padding:16px}
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app :is(.hsv-dialog,.hsv-branding,.hive-settings-section) :is(input,textarea,select){font-size:16px}
+  html[data-theme] body .share-portal main{padding:24px 16px 84px}
+  html[data-theme] body .share-portal :is(.share-record,.share-invoice,.share-projects article){padding:16px}
+ }
+}
