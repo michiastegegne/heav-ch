@@ -37,7 +37,7 @@ type Department = {
 type Project = {
   id: string; workspace_id: string; customer_id: string; department_id:string; title: string; description: string | null;
   status: 'planning' | 'active' | 'completed' | 'on_hold'; budget_rappen: number;
-  start_date: string | null; due_date: string | null;
+  start_date: string | null; due_date: string | null; lightroom_album_url:string|null;
   customers?: { company?: string | null; contact_name?: string | null } | null;
 };
 type Invoice = {
@@ -361,6 +361,11 @@ export default function StudioPage() {
   const [portalMobileView, setPortalMobileView] = useState<'access'|'files'|'requests'|'activity'>('files');
   const [portalCustomerId, setPortalCustomerId] = useState('');
   const [portalProjectId, setPortalProjectId] = useState('');
+  const [lightroomAlbumDraft,setLightroomAlbumDraft] = useState('');
+  const [lightroomAlbumSaving,setLightroomAlbumSaving] = useState(false);
+  useEffect(()=>{
+    setLightroomAlbumDraft(projects.find((item)=>item.id===portalProjectId)?.lightroom_album_url || '');
+  },[portalProjectId,projects]);
   const [lightroomInfo,setLightroomInfo] = useState<{connected:boolean;files:Array<{id:string;title:string;original_filename:string;lightroom_uuid:string|null;selections:number}>}|null>(null);
   const [lightroomToken,setLightroomToken] = useState('');
   const [lightroomBusy,setLightroomBusy] = useState(false);
@@ -1227,6 +1232,19 @@ export default function StudioPage() {
       }
     }catch(error){setNotice(error instanceof Error?error.message:'Lightroom-Verbindung fehlgeschlagen.');}
     finally{setLightroomBusy(false);}
+  }
+  async function saveLightroomAlbum(url = lightroomAlbumDraft) {
+    if(!portalProjectId||!activeWorkspaceId||lightroomAlbumSaving)return;
+    setLightroomAlbumSaving(true);
+    try{
+      const result=await requestJson<{project:Project}>(`/api/hive/projects/${portalProjectId}`,{
+        method:'PATCH',body:JSON.stringify({workspaceId:activeWorkspaceId,lightroomAlbumUrl:url.trim()}),
+      });
+      setLightroomAlbumDraft(result.project.lightroom_album_url || '');
+      setProjects((current)=>current.map((item)=>item.id===portalProjectId?{...item,lightroom_album_url:result.project.lightroom_album_url}:item));
+      setSuccess(result.project.lightroom_album_url?'Lightroom-Album im Kundenportal verlinkt.':'Lightroom-Albumlink entfernt.');
+    }catch(error){setNotice(error instanceof Error?error.message:'Lightroom-Album konnte nicht gespeichert werden.');}
+    finally{setLightroomAlbumSaving(false);}
   }
 
   function openProjectPortal(projectId:string) {
@@ -2501,6 +2519,15 @@ export default function StudioPage() {
               <p>{projects.find((project)=>project.id===portalProjectId)?.description || 'Hier liegen die Medien, Dokumente und Freigaben dieses Projekts.'}</p>
               <small>{portal.files.filter((file)=>file.project_id===portalProjectId && !file.published_at).length} Entwürfe · {portal.files.filter((file)=>file.project_id===portalProjectId && Boolean(file.published_at)).length} veröffentlicht</small>
             </div>}
+            {portalProjectId && canAdmin && <section className="hive-lightroom-panel">
+              <div className="hsv-rowtop"><div><strong>Lightroom (Cloud) · Album teilen</strong><p>Erstelle in Lightroom ein Album, aktiviere «Teilen & einladen» und erlaube Likes und Kommentare. Füge den Albumlink hier ein. Deine Kunden öffnen die originale Lightroom-Galerie direkt aus ihrem HEAV-Portal; ihre Likes erscheinen in Lightroom.</p></div></div>
+              <label>Albumlink aus Lightroom<input type="url" placeholder="https://lightroom.adobe.com/shares/…" value={lightroomAlbumDraft} onChange={(event)=>setLightroomAlbumDraft(event.target.value)} /></label>
+              <div className="hive-row-actions"><button className="hsv-primary" type="button" disabled={lightroomAlbumSaving} onClick={()=>void saveLightroomAlbum()}>{lightroomAlbumSaving?'Speichern …':'Albumlink speichern'}</button>
+                {projects.find((item)=>item.id===portalProjectId)?.lightroom_album_url && <a className="hsv-outline" href={projects.find((item)=>item.id===portalProjectId)?.lightroom_album_url || '#'} target="_blank" rel="noopener noreferrer">Lightroom-Album öffnen ↗</a>}
+                {projects.find((item)=>item.id===portalProjectId)?.lightroom_album_url && <button className="hsv-outline" type="button" disabled={lightroomAlbumSaving} onClick={()=>void saveLightroomAlbum('')}>Link entfernen</button>}
+              </div>
+              <p>Die Lightroom-Freigabe steuert, wer die Galerie sieht. Bei «Nur eingeladene Personen» musst du den Kunden zusätzlich in Lightroom einladen. HEAV-Passwörter gelten nicht für Adobe-Galerien.</p>
+            </section>}
             {portalProjectId && canAdmin && <section className="hive-lightroom-panel">
               <div className="hsv-rowtop"><div><strong>Bildauswahl · Lightroom</strong><p>Die Auswahl deiner Kunden wird hier pro Projekt gesammelt. In Lightroom (Cloud) findest du die Bilder über die Suchbegriffe in der CSV. Mit Lightroom Classic kann das Zusatzmodul die Auswahl automatisch als Sammlung anzeigen.</p></div>
                 <button type="button" className="hsv-outline" disabled={lightroomBusy} onClick={()=>void changeLightroomConnection(lightroomInfo?.connected?'revoke':'connect')}>{lightroomInfo?.connected?'Verbindung trennen':'Projekt verbinden'}</button></div>
