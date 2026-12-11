@@ -1,3 +1,4 @@
+import { renderHeavMail } from "../_shared/heav-mail.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { applyEmailTemplate, loadEmailTemplate, logEmail } from "../_shared/email.ts";
 
@@ -78,7 +79,7 @@ Deno.serve(async (request) => {
     const subject = applyEmailTemplate(template.subject_template, values);
     const text = applyEmailTemplate(template.text_template, values);
     const htmlText = text.split(/\n{2,}/u).map((paragraph) => `<p style="margin:0 0 20px;line-height:1.55">${esc(paragraph).replace(/\n/gu, "<br>")}</p>`).join("");
-    const html = `<div style="margin:0;padding:32px 20px;background:#eeeae0;color:#090a08;font-family:Arial,sans-serif"><div style="max-width:620px;margin:0 auto;background:#fffdf8"><div style="padding:24px 28px;background:#090a08;color:#eeeae0;font-size:25px;font-weight:700;letter-spacing:-1px">HEAV</div><div style="padding:34px 28px">${htmlText}<p style="margin:28px 0"><a href="${portalLink}" style="display:inline-block;padding:14px 20px;background:#e8e4dc;color:#090a08;text-decoration:none;font-weight:700">Offerte ansehen</a></p></div></div></div>`;
+    const html = renderHeavMail(`${htmlText}<p style="margin:28px 0"><a href="${portalLink}" style="display:inline-block;padding:14px 20px;background:#e8e4dc;color:#090a08;text-decoration:none;font-weight:700">Offerte ansehen</a></p>`);
     const emailResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json", "Idempotency-Key": reservation.idempotency_key },
