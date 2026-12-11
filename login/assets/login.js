@@ -56,10 +56,27 @@ if (!isBackendConfigured()) {
     if (memberships?.length) return "/client/";
     return null;
   }
-  const { data } = await supabase.auth.getSession();
-  if (data.session) {
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  const token = fragment.get("heav_token");
+  const type = fragment.get("heav_type");
+  let session;
+  if (token && (type === "invite" || type === "magiclink")) {
+    history.replaceState(null, "", location.pathname + location.search);
+    form.hidden = true;
     try {
-      const destination = await workspaceDestination(data.session);
+      const { data } = await supabase.auth.verifyOtp({ token_hash: token, type });
+      session = data.session;
+    } finally {
+      form.hidden = false;
+    }
+    if (!session) message.textContent = "Dieser Link ist abgelaufen oder wurde bereits verwendet. Du kannst hier einen neuen anfordern.";
+  } else {
+    const { data } = await supabase.auth.getSession();
+    session = data.session;
+  }
+  if (session) {
+    try {
+      const destination = await workspaceDestination(session);
       if (destination) {
         window.location.replace(destination === "/client/" && returnPath ? returnPath : destination);
       } else {
