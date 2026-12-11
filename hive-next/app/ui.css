@@ -554,3 +554,17 @@ html[data-theme="dark"], .share-portal:not([data-theme="light"]) {
   html[data-theme] body .share-portal :is(.share-record,.share-invoice,.share-projects article){padding:16px}
  }
 }
+
+
+@media screen {
+ html[data-theme] body .hsv.hive-system-app.hive-flow-app .ref-directory-labels{display:none}
+ @media(min-width:1101px){
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .ref-directory-labels{display:grid;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--ref-app-edge);color:var(--ref-app-muted);font-size:12px;font-weight:400}
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app :is(.ref-customer-labels,.hive-customer-list>.hive-customer-row){grid-template-columns:minmax(150px,1.1fr) minmax(140px,1.2fr) minmax(90px,.7fr) 116px;gap:16px}
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app :is(.ref-project-labels,.hive-project-table>div:not(.hive-no-results)){grid-template-columns:minmax(170px,1fr) 100px 110px minmax(150px,auto);gap:16px}
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .ref-offer-labels{grid-template-columns:minmax(180px,1fr) 112px 120px minmax(140px,auto)}
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-offer-table>div:not(.hive-no-results){display:grid;grid-template-columns:40px minmax(125px,1fr) 112px 120px minmax(140px,auto);gap:12px;align-items:center}
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .hive-offer-table .hive-record-actions{justify-content:flex-end;max-width:300px}
+  html[data-theme] body .hsv.hive-system-app.hive-flow-app .ref-directory-labels>span:last-child{text-align:right}
+ }
+}
