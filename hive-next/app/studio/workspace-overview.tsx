@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ArrowUp, ArrowUpRight, BriefcaseBusiness, CircleCheck, ChevronRight, Database, CreditCard, FileText, Plus, Search, Users } from "lucide-react";
+import { ArrowUpRight, BriefcaseBusiness, CircleCheck, ChevronRight, CreditCard, FileText, Search, UserPlus, FolderPlus, Upload, ReceiptText, Bell } from "lucide-react";
 import { stateLabel } from "./status-labels";
 
 type Related = { customers?: { company?:string|null; contact_name?:string|null }|null };
-type Invoice = Related & {id:string;project_id:string|null;source_offer_id:string|null;invoice_number:string;status:string;due_date:string;total_rappen:number;currency:string};
+type Invoice = Related & {id:string;project_id:string|null;source_offer_id:string|null;invoice_number:string;status:string;due_date:string;total_rappen:number;currency:string;paid_at?:string|null};
 type Project = Related & {id:string;title:string;status:string;due_date:string|null;budget_rappen:number};
 type Offer = Related & {id:string;project_id:string|null;title:string;status:string;total_rappen:number};
 type PipelineRow = {id:string;title:string;detail:string;amount:number;status:string;tab:'projects'|'offers'|'invoices'};
@@ -14,7 +14,7 @@ type Tab = "invoices"|"projects"|"customers"|"offers"|"activity";
 type Props = {
  invoices:Invoice[]; projects:Project[]; customerCount:number; offers:Offer[]; currency:string; activity:Activity[]; canViewFinance:boolean;
  onNavigate:(tab:Tab)=>void; onProject:(id:string)=>void; onCreateProject:()=>void;
- onSearch:(query:string)=>void; onCreate:()=>void;
+ onSearch:(query:string)=>void; onCreate:()=>void; onUpload?:()=>void; onCreateInvoice?:()=>void; onCreateCustomer?:()=>void;
 };
 const money=(value:number,currency="CHF")=>new Intl.NumberFormat("de-CH",{style:"currency",currency}).format(value/100);
 const name=(item:Related)=>item.customers?.company||item.customers?.contact_name||"Kunde";
@@ -60,59 +60,35 @@ export default function WorkspaceOverview({invoices,projects,customerCount,offer
  const stageTotal=(rows:PipelineRow[])=>rows.reduce((sum,row)=>sum+row.amount,0);
  for(const stage of stages)stage.rows.sort((a,b)=>b.amount-a.amount);
  const pipeline=stages.filter(s=>s.id!=='on_hold').reduce((sum,s)=>sum+stageTotal(s.rows),0);
- const paused=stageTotal(stages[3].rows);
- const offerCount=validOffers.filter(o=>o.status!=='accepted').length;
  const format=(value:number)=>money(value,currency);
- const metrics=canViewFinance?[
-  {label:'Erwartete Einnahmen',value:format(pipeline+outstanding),note:'Pipeline + offene Rechnungen',tab:'projects' as const},
-  {label:'Noch nicht fakturiert',value:format(pipeline),note:'Ohne pausierte Projekte',tab:'projects' as const},
-  {label:'Offene Forderungen',value:format(outstanding),note:'Versendet oder überfällig',tab:'invoices' as const},
-  {label:'Zahlungseingänge',value:format(paid),note:'Bezahlte Rechnungen · gesamt',tab:'invoices' as const},
- ]:[
-  {label:'Kunden',value:String(customerCount),note:'Kontakte im Workspace',tab:'customers' as const},
-  {label:'Laufende Projekte',value:String(projects.filter(p=>p.status==='active'||p.status==='planning').length),note:`${projects.length} Projekte insgesamt`,tab:'projects' as const},
- ];
  const focus=projects.filter(p=>p.status==='active'||p.status==='planning').sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999')).slice(0,3);
- const shortcuts=[{label:'Kunden ansehen',icon:Users,tab:'customers' as const},{label:'Projekte öffnen',icon:BriefcaseBusiness,tab:'projects' as const},...(canViewFinance?[{label:'Rechnungen',icon:CreditCard,tab:'invoices' as const},{label:'Offerten',icon:FileText,tab:'offers' as const}]:[])];
  function submit(event:FormEvent){event.preventDefault();onSearch(query.trim());}
- return <div className="hive-start-screen">
-  <section className="hive-start-intro" aria-label="Dein Workspace">
-   <h1>Was steht heute an?</h1>
-   <form className="hive-composer" onSubmit={submit} role="search" aria-label="Workspace-Suche">
-    <div className="hive-composer-field"><Search size={16} aria-hidden="true"/><input aria-label="Im Workspace suchen" placeholder="Im Workspace suchen …" value={query} onChange={event=>setQuery(event.target.value)} autoComplete="off"/></div>
-    <div className="hive-composer-controls">
-     <button type="button" aria-label="Schnell erstellen" onClick={onCreate} className="hive-composer-plus"><Plus size={22}/></button>
-     <span>Dein Workspace</span>
-     <button type="submit" aria-label="Suche öffnen" className="hive-composer-submit"><ArrowUp size={20}/></button>
-    </div>
-   </form>
-   <div className="hive-start-shortcuts">{shortcuts.map(({label,icon:Icon,tab})=><button key={tab} onClick={()=>onNavigate(tab)}><Icon size={16}/>{label}</button>)}</div>
-  </section>
-  <section className="hive-start-content" aria-label="Workspace im Überblick">
-   <div className="hive-start-section-label"><h2><Database size={15} aria-hidden="true"/> Workspace im Überblick</h2><span>{offerCount ? `${offerCount} offene ${offerCount===1?'Offerte':'Offerten'}`:'Alles an einem Ort'}</span></div>
-   <div className="crm-metrics" role="group" aria-label="Business-Kennzahlen">{metrics.map(metric=><button key={metric.label} onClick={()=>onNavigate(metric.tab)}><span>{metric.label}</span><strong className="hive-kpi-value">{metric.value}</strong><small>{metric.note}</small></button>)}</div>
-   {canViewFinance&&<section aria-label="Umsatz-Pipeline" style={{marginTop:24,marginBottom:24}}>
-    <div className="hive-start-section-label"><h2><BriefcaseBusiness size={15} aria-hidden="true"/> Umsatz-Pipeline</h2><span>{format(paused)} pausiert</span></div>
-    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%, 210px),1fr))',gap:12,alignItems:'start'}}>
-     {stages.map(stage=><section className="hive-start-section" key={stage.id} aria-label={stage.label} style={{minWidth:0}}>
-      <header><h3>{stage.label}</h3><span className="hive-status">{stage.rows.length}</span></header>
-      <div style={{padding:'4px 12px 12px'}}><strong className="hive-kpi-value" style={{fontSize:22}}>{format(stageTotal(stage.rows))}</strong></div>
-      {stage.rows.length?stage.rows.map(row=><button className="hive-start-record" key={row.tab+row.id} onClick={()=>row.tab==='projects'?onProject(row.id):onNavigate(row.tab)} style={{textAlign:'left',display:'flex',alignItems:'center',gap:10,width:'100%'}}>
-       <span style={{flex:1,minWidth:0}}><strong style={{whiteSpace:'normal',overflowWrap:'anywhere'}}>{row.title}</strong><small>{row.detail}</small><small className="hive-status" data-state={row.status}>{stateLabel[row.status]||row.status}</small></span>
-       <span className="hive-start-amount" style={{whiteSpace:'nowrap'}}>{format(row.amount)}</span>
-      </button>):<p className="hive-start-settled">Keine offenen Beträge.</p>}
-     </section>)}
-    </div>
-    <p style={{fontSize:12,opacity:.7,marginTop:10}}>Schätzung der noch nicht fakturierten Projektwerte und offenen Offerten. Bereits versendete oder bezahlte Rechnungen werden abgezogen. Pausierte Projekte zählen nicht zu den erwarteten Einnahmen.{invoices.some(i=>i.currency!==currency)?' Kennzahlen zeigen nur '+currency+'; andere Währungen stehen in der Rechnungsliste.':''}</p>
-   </section>}
-   <div className="hive-start-sections">
-    {!canViewFinance&&<section className="hive-start-section" aria-label="Projekte im Fokus">
-     <header><h3><BriefcaseBusiness size={15} aria-hidden="true"/> Projekte im Fokus</h3><button onClick={()=>onNavigate('projects')} aria-label="Alle Projekte"><ArrowUpRight size={17}/></button></header>
-     {focus.length?focus.map(p=><button className="hive-start-record" onClick={()=>onProject(p.id)} key={p.id}><span className="hive-start-record-icon"><BriefcaseBusiness size={18}/></span><span><strong>{p.title}</strong><small>{name(p)}{p.due_date?` · ${date(p.due_date)}`:''}</small></span><span className="hive-status" data-state={p.status}>{stateLabel[p.status] || p.status}</span></button>):<div className="hive-start-empty"><p>Dein nächstes Projekt beginnt hier.</p><button onClick={customerCount?onCreateProject:()=>onNavigate('customers')}><Plus size={16}/>{customerCount?'Projekt anlegen':'Ersten Kunden anlegen'}</button></div>}
-    </section>}
-    {canViewFinance&&<section className="hive-start-section" aria-label="Offene Rechnungen"><header><h3><FileText size={15} aria-hidden="true"/> Offene Rechnungen</h3><button onClick={()=>onNavigate('invoices')} aria-label="Alle Rechnungen"><ArrowUpRight size={17}/></button></header>{open.length?[...open].sort((a,b)=>a.due_date.localeCompare(b.due_date)).slice(0,3).map(i=><button className="hive-start-record" onClick={()=>onNavigate('invoices')} key={i.id}><span className="hive-start-record-icon"><FileText size={18}/></span><span><strong>{name(i)}</strong><small>{i.invoice_number} · {date(i.due_date)}</small></span><span className="hive-start-amount">{money(i.total_rappen,i.currency)}<small className="hive-status" data-state={i.status}>{stateLabel[i.status] || i.status}</small></span></button>):<p className="hive-start-settled"><CircleCheck size={15} aria-hidden="true"/> Alles ausgeglichen.</p>}</section>}
-   </div>
-   {activity.length>0&&<button className="hive-start-latest" onClick={()=>onNavigate('activity')}><span><span className="hive-activity-dot"/>{activity[0].summary}</span><span>Verlauf <ChevronRight size={14}/></span></button>}
-  </section>
+ const today=new Date();
+ const monthKey=(d:Date)=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+ const current=monthKey(today), previous=monthKey(new Date(today.getFullYear(),today.getMonth()-1,1));
+ const paidIn=(key:string)=>billed.filter(i=>i.status==='paid'&&i.paid_at?.slice(0,7)===key);
+ const monthly=paidIn(current), last=paidIn(previous).reduce((n,i)=>n+amount(i.total_rappen),0);
+ const revenue=monthly.reduce((n,i)=>n+amount(i.total_rappen),0);
+ const change=last>0?(revenue-last)/last*100:null;
+ const days=Math.max(1,today.getDate());
+ const chart=Array.from({length:days+1},(_,day)=>monthly.filter(i=>Number(i.paid_at?.slice(8,10))<=day).reduce((n,i)=>n+amount(i.total_rappen),0));
+ const max=Math.max(1,...chart);
+ const coords=chart.map((n,i)=>[i/days*600,106-n/max*88]);
+ const line=coords.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ');
+ const area=line+' L600 120 L0 120 Z';
+ const activeCount=projects.filter(p=>p.status==='active').length;
+ const shortMoney=(n:number)=>new Intl.NumberFormat('de-CH',{style:'currency',currency,maximumFractionDigits:0}).format(n/100);
+ const actions=[...(canViewFinance?[{label:'Rechnung',icon:ReceiptText,run:onCreateInvoice||(()=>onNavigate('invoices'))}]:[]),{label:'Kunde',icon:UserPlus,run:onCreateCustomer||(()=>onNavigate('customers'))},{label:'Projekt',icon:FolderPlus,run:onCreateProject},{label:'Upload',icon:Upload,run:onUpload||onCreate}];
+ return <div className="hive-reference-dashboard">
+ <header className="ref-overview-head"><div><p>{new Intl.DateTimeFormat('de-CH',{weekday:'long',day:'numeric',month:'long'}).format(today)}</p><h1>Overview</h1></div><button type="button" className="ref-icon-button" aria-label="Aktivität anzeigen" onClick={()=>onNavigate('activity')}><Bell size={23}/></button></header>
+ {canViewFinance?<><section className="ref-summary-grid" aria-label="Finanzübersicht">
+ <button className="ref-revenue" onClick={()=>onNavigate('invoices')}><span>Umsatz diesen Monat</span><strong>{format(revenue)}</strong><small className={change!==null&&change<0?'ref-negative':'ref-positive'}>{change===null?'Zahlungseingänge im laufenden Monat':(change>=0?'+':'')+change.toLocaleString('de-CH',{maximumFractionDigits:1})+' % zum Vormonat'}</small><svg viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Kumulierte Zahlungseingänge im laufenden Monat"><path d={area} fill="currentColor" opacity=".09"/><path d={line} fill="none" stroke="currentColor" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round"/></svg></button>
+ <div className="ref-summary-small"><button onClick={()=>onNavigate('invoices')}><span>Offene Rechnungen</span><strong>{shortMoney(outstanding)}</strong></button><button onClick={()=>onNavigate('projects')}><span>Aktive Projekte</span><strong>{activeCount}</strong></button></div>
+ </section></>:<div className="ref-summary-small"><button onClick={()=>onNavigate('customers')}><span>Kunden</span><strong>{customerCount}</strong></button><button onClick={()=>onNavigate('projects')}><span>Aktive Projekte</span><strong>{activeCount}</strong></button></div>}
+ <div className="ref-dashboard-columns"><section className="ref-quick"><h2>Quick Actions</h2><div className="ref-quick-grid">{actions.map(({label,icon:Icon,run})=><button key={label} type="button" onClick={run}><span><Icon size={23} strokeWidth={1.7}/></span><small>{label}</small></button>)}</div></section>
+ <section className="ref-activity"><div className="ref-section-title"><h2>Activity</h2><button className="ref-tertiary" onClick={()=>onNavigate('activity')}>Alle ansehen <ChevronRight size={16}/></button></div>{activity.length?activity.slice(0,3).map(a=><button className="ref-activity-row" key={a.id} onClick={()=>onNavigate('activity')}><span className="ref-activity-icon"><CircleCheck size={19}/></span><span><strong>{a.summary}</strong><small>{new Date(a.createdAt).toLocaleDateString('de-CH')}</small></span><ChevronRight size={16}/></button>):<p className="ref-muted">Noch keine Aktivitäten vorhanden.</p>}</section></div>
+ {canViewFinance&&<section className="ref-table-panel"><div className="ref-section-title"><h2>Umsatz-Pipeline</h2><span className="ref-muted">{shortMoney(pipeline)} erwartet</span></div><div className="ref-pipeline-grid">{stages.map(stage=><div key={stage.id}><span>{stage.label}</span><strong>{shortMoney(stageTotal(stage.rows))}</strong><small>{stage.rows.length} Einträge</small></div>)}</div><div className="ref-table-scroll"><table><thead><tr><th>Projekt / Offerte</th><th>Betrag</th><th>Status</th></tr></thead><tbody>{stages.flatMap(stage=>stage.rows).map(row=><tr key={row.tab+row.id}><td><button onClick={()=>row.tab==='projects'?onProject(row.id):onNavigate(row.tab)}>{row.title}<small>{row.detail}</small></button></td><td>{format(row.amount)}</td><td><span className="ref-status" data-state={row.status}>{stateLabel[row.status]||row.status}</span></td></tr>)}</tbody></table></div>{!stages.some(stage=>stage.rows.length)&&<p className="ref-muted">Keine offenen Projektbeträge.</p>}</section>}
+ <section className="ref-table-panel"><div className="ref-section-title"><h2>{canViewFinance?'Offene Rechnungen':'Projekte'}</h2><button className="ref-tertiary" onClick={()=>onNavigate(canViewFinance?'invoices':'projects')}>Alle ansehen <ChevronRight size={16}/></button></div>{canViewFinance?(open.length?open.map(i=><button className="ref-file-row" key={i.id} onClick={()=>onNavigate('invoices')}><FileText size={21}/><span><strong>{name(i)}</strong><small>{i.invoice_number} · {date(i.due_date)}</small></span><span>{money(i.total_rappen,i.currency)}<small className="ref-status" data-state={i.status}>{stateLabel[i.status]}</small></span><ChevronRight size={16}/></button>):<p className="ref-muted">Alles ausgeglichen.</p>):focus.map(p=><button key={p.id} className="ref-file-row" onClick={()=>onProject(p.id)}><BriefcaseBusiness size={21}/><span><strong>{p.title}</strong><small>{name(p)}</small></span><ChevronRight size={16}/></button>)}</section>
+ <form className="ref-search" onSubmit={submit}><Search size={19}/><input aria-label="Im Workspace suchen" placeholder="Im Workspace suchen …" value={query} onChange={e=>setQuery(e.target.value)}/><button type="submit" aria-label="Suchen"><ArrowUpRight size={19}/></button></form>
  </div>;
 }
