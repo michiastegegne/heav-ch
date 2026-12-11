@@ -1,3 +1,4 @@
+import { accessLink, accessEmail } from "../_shared/heav-mail.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { assertWorkspaceEmailAllowed, logEmail } from "../_shared/email.ts";
 
@@ -13,9 +14,6 @@ const corsHeaders = {
 };
 const genericReply = { ok: true, message: "Wenn dein Zugang freigeschaltet ist, erhältst du eine E-Mail." };
 const validMailbox = (value: unknown) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
-const escapeHtml = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
-  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-}[char]!));
 function safeClientReturnPath(value: unknown) {
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return "/client/";
   try {
@@ -32,9 +30,8 @@ function reply(payload: Record<string, unknown>, status: number, headers: Record
 }
 
 function brandedEmail(actionLink: string) {
-  const safeLink = escapeHtml(actionLink);
   const text = `Hallo\n\nHier ist dein sicherer Link für den Zugang zu HEAV. Er ist einmalig verwendbar.\n\nZum Kundenportal: ${actionLink}\n\nFalls du diesen Link nicht angefordert hast, kannst du diese E-Mail ignorieren.\n\nLiebe Grüsse\nHEAV`;
-  const html = `<!doctype html><html lang="de"><body style="margin:0;padding:0;background:#eeeae0;color:#090a08;font-family:Arial,Helvetica,sans-serif"><div style="display:none;max-height:0;overflow:hidden;opacity:0">Dein sicherer Zugang zum HEAV Kundenportal.</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eeeae0;padding:32px 12px"><tr><td align="center"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;background:#fffdf8"><tr><td style="padding:23px 28px;background:#090a08;color:#fffdf8;font-size:25px;font-weight:700;letter-spacing:-1px">HEAV</td></tr><tr><td style="padding:34px 28px"><p style="margin:0 0 20px;line-height:1.6">Hallo</p><p style="margin:0 0 20px;line-height:1.6">Hier ist dein sicherer Link für den Zugang zum HEAV Kundenportal. Du kannst dich damit direkt anmelden; du musst deine E-Mail-Adresse nicht nochmals eingeben.</p><p style="margin:28px 0"><a href="${safeLink}" style="display:inline-block;padding:14px 20px;background:#e8e4dc;color:#090a08;text-decoration:none;font-weight:700">Kundenportal öffnen&nbsp; →</a></p><p style="margin:0 0 16px;color:#65665f;font-size:13px;line-height:1.6">Der Link ist einmalig verwendbar. Falls du ihn nicht angefordert hast, kannst du diese E-Mail ignorieren.</p><p style="margin:24px 0 0;line-height:1.6">Liebe Grüsse<br><strong>HEAV</strong></p></td></tr><tr><td style="padding:16px 28px;border-top:1px solid #e8e4dc;color:#77776f;font-size:11px">HEAV · Sicherer Kundenbereich</td></tr></table></td></tr></table></body></html>`;
+  const html = accessEmail(actionLink);
   return { text, html };
 }
 
@@ -71,7 +68,7 @@ Deno.serve(async (request) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const resendKey = Deno.env.get("RESEND_API_KEY");
     const fromEmail = Deno.env.get("RESEND_FROM_EMAIL");
-    if (!url || !serviceKey || !resendKey || !validMailbox(fromEmail)) {
+    if (!url || !serviceKey || !resendKey || !fromEmail?.trim()) {
       return reply({ error: "Der HEAV-Mailversand ist gerade nicht verfügbar." }, 503, headers);
     }
     const service = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
@@ -130,11 +127,11 @@ Deno.serve(async (request) => {
       email,
       options: { redirectTo: `https://heav.ch/login/?next=${encodeURIComponent(next)}` },
     });
-    const actionLink = linkData?.properties?.action_link;
+    const actionLink = linkData?.properties?.hashed_token;
     if (linkError || !actionLink) throw linkError || new Error("Login link could not be created.");
 
     const subject = "Dein sicherer Zugang zum HEAV Kundenportal";
-    const { text, html } = brandedEmail(actionLink);
+    const { text, html } = brandedEmail(accessLink(actionLink, "magiclink", next));
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
