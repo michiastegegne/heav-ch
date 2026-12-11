@@ -3,9 +3,10 @@ import { issueSignedToken, presignUrl } from '@vercel/blob';
 
 const uuid=z.string().uuid();
 const schema=z.object({
-  action:z.enum(['open','file','invoice']),
+  action:z.enum(['open','file','invoice','offer-pdf','accept-offer']),
   token:z.string().regex(/^[0-9a-f]{64}$/),
   fileId:z.string().uuid().optional(),invoiceId:z.string().uuid().optional(),
+  offerId:z.string().uuid().optional(),
   variant:z.enum(['thumbnail','display','download']).optional(),
 });
 const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow'};
@@ -25,6 +26,13 @@ export async function POST(request:Request,context:{params:Promise<{id:string}>}
       method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',apikey:key},
       body:JSON.stringify({...input.data,shareId:id}),
     });
+    if(response.ok&&input.data.action==='offer-pdf'){
+      return new Response(response.body,{headers:{...headers,
+        'Content-Type':'application/pdf',
+        'Content-Disposition':response.headers.get('Content-Disposition')||'attachment; filename="Offerte.pdf"',
+        'X-Content-Type-Options':'nosniff',
+      }});
+    }
     const result=await response.json().catch(()=>({error:'Portal nicht verfügbar'}));
     if(!response.ok)return Response.json({error:result.error||'Portal nicht verfügbar'},{status:response.status,headers});
     if(input.data.action==='file'&&result.storageBucket==='vercel-blob'){

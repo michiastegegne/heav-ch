@@ -1,3 +1,4 @@
+import { offerPdf } from './offer-pdf.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.0';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -60,15 +61,15 @@ Deno.serve(async(req)=>{
       if(error)throw error;
       return reply({share,token});
     }
-    if(!['open','file','invoice'].includes(input.action))return reply({error:'Aktion unbekannt'},400);
+    if(!['open','file','invoice','offer-pdf','accept-offer'].includes(input.action))return reply({error:'Aktion unbekannt'},400);
     const scope=await openScope(input);
     if(!scope)return reply({error:'Link ungültig oder abgelaufen'},404);
     const {share,customer,department}=scope;
     if(input.action==='open'){
       const [projects,invoices,offers,files]=await Promise.all([
-        service.from('projects').select('id,title,description,status,start_date,due_date,lightroom_album_url').eq('workspace_id',share.workspace_id).eq('customer_id',share.customer_id).eq('department_id',share.department_id).is('deleted_at',null).order('created_at',{ascending:false}),
+        service.from('projects').select('id,title,status,start_date,due_date,lightroom_album_url').eq('workspace_id',share.workspace_id).eq('customer_id',share.customer_id).eq('department_id',share.department_id).is('deleted_at',null).order('created_at',{ascending:false}),
         service.from('invoices').select('id,invoice_number,project_id,status,due_date,total_rappen').eq('workspace_id',share.workspace_id).eq('customer_id',share.customer_id).eq('department_id',share.department_id).is('deleted_at',null).in('status',['sent','paid','overdue']).order('issue_date',{ascending:false}),
-        service.from('offers').select('id,offer_number,project_id,title,status,valid_until,total_rappen,notes,terms,offer_items(description,quantity,unit_price_rappen,position)').eq('workspace_id',share.workspace_id).eq('customer_id',share.customer_id).eq('department_id',share.department_id).is('deleted_at',null).in('status',['sent','accepted','expired']).order('issue_date',{ascending:false}),
+        service.from('offers').select('id,offer_number,project_id,title,status,valid_until,accepted_at,total_rappen,notes,terms,offer_items(description,quantity,unit_price_rappen,position)').eq('workspace_id',share.workspace_id).eq('customer_id',share.customer_id).eq('department_id',share.department_id).is('deleted_at',null).in('status',['sent','accepted','expired']).order('issue_date',{ascending:false}),
         service.from('customer_files').select('id,project_id,title,original_filename,kind,mime_type,download_enabled').eq('workspace_id',share.workspace_id).eq('customer_id',share.customer_id).eq('department_id',share.department_id).is('deleted_at',null).not('published_at','is',null).or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).order('published_at',{ascending:false}),
       ]);
       for(const result of [projects,invoices,offers,files])if(result.error)throw result.error;
@@ -83,6 +84,40 @@ Deno.serve(async(req)=>{
       return reply({customer:customer.company||customer.contact_name,department:department.name,expiresAt:share.expires_at,
         projects:projects.data||[],invoices:visibleInvoices.map(item=>({...item,hasPdf:hasDocument.has(item.id)})),
         offers:visibleOffers,files:visibleFiles});
+    }
+    if(input.action==='accept-offer'){
+      if(!uuid(input.offerId))return reply({error:'Offerte nicht gefunden'},404);
+      const {data:acceptedAt,error}=await service.rpc('accept_shared_customer_offer',{
+        p_share_id:share.id,p_token_hash:share.token_hash,p_offer_id:input.offerId,
+      });
+      if(error)throw error;
+      if(!acceptedAt)return reply({error:'Diese Offerte kann nicht mehr angenommen werden.'},409);
+      return reply({acceptedAt});
+    }
+    if(input.action==='offer-pdf'){
+      if(!uuid(input.offerId))return reply({error:'Offerte nicht gefunden'},404);
+      const {data:offer,error}=await service.from('offers')
+        .select('offer_number,title,project_id,issue_date,valid_until,subtotal_rappen,tax_rappen,total_rappen,notes,terms,offer_items(description,quantity,unit_price_rappen,position)')
+        .eq('id',input.offerId).eq('workspace_id',share.workspace_id).eq('customer_id',share.customer_id)
+        .eq('department_id',share.department_id).is('deleted_at',null).in('status',['sent','accepted','expired']).maybeSingle();
+      if(error)throw error;
+      if(!offer)return reply({error:'Offerte nicht gefunden'},404);
+      if(offer.project_id){
+        const {data:project,error:projectError}=await service.from('projects').select('id').eq('id',offer.project_id)
+          .eq('workspace_id',share.workspace_id).eq('customer_id',share.customer_id).eq('department_id',share.department_id).is('deleted_at',null).maybeSingle();
+        if(projectError)throw projectError;
+        if(!project)return reply({error:'Offerte nicht gefunden'},404);
+      }
+      const {data:settings,error:settingsError}=await service.from('workspace_settings')
+        .select('business_name,legal_name,currency').eq('workspace_id',share.workspace_id).maybeSingle();
+      if(settingsError)throw settingsError;
+      const bytes=await offerPdf(offer,settings?.legal_name||settings?.business_name||'HEAV',
+        customer.company||customer.contact_name||'Kunde',settings?.currency||'CHF');
+      const filename=offer.offer_number.replace(/[^a-z0-9_-]/gi,'-');
+      return new Response(new Uint8Array(bytes),{headers:{
+        'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="Offerte-${filename}.pdf"`,
+        'Cache-Control':'private, no-store',
+      }});
     }
     if(input.action==='invoice'){
       if(!uuid(input.invoiceId))return reply({error:'Rechnung nicht gefunden'},404);
