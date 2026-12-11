@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseBusiness, Building2, Check, CircleCheck, ChevronDown, Clock3, CreditCard, FileText,
-  LayoutDashboard, Mail, Menu, Package, PanelLeft, Paperclip, Pencil, Plus, SquarePen, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, Trash2, Users, X,
+  HardDrive, Image, Video, Palette, Sun, LayoutDashboard, Mail, Menu, Package, PanelLeft, Paperclip, Pencil, Plus, SquarePen, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, Trash2, Users, X,
 } from 'lucide-react';
 import { createPublicSupabaseBrowserClient } from '@/lib/supabase/public-browser';
 import ThemeToggle from '@/app/components/theme-toggle';
@@ -21,6 +21,7 @@ import InstallGuide from './install-guide';
 import BackupCard from './backup-card';
 import { orderWorkspaces, preferredWorkspace, workspaceLabel } from '@/lib/hive/workspace-selection';
 import './styles.css';
+import './settings.css';
 
 type Workspace = { id: string; name: string; slug: string; status: string; role: string };
 type Customer = {
@@ -204,19 +205,34 @@ function StorageOverview({ workspaceId }: { workspaceId:string }) {
   }, [workspaceId]);
 
   const used = usage ? usage.bytes.photos + usage.bytes.videos + usage.bytes.other : 0;
-  return <section className="hive-settings-section" data-mobile-active="true" aria-labelledby="storage-title">
-    <h3 id="storage-title">Speicher</h3>
+  const categories = usage ? [
+    { label:'Fotos', bytes:usage.bytes.photos, icon:Image, tone:'photos' },
+    { label:'Videos', bytes:usage.bytes.videos, icon:Video, tone:'videos' },
+    { label:'Andere Dateien', bytes:usage.bytes.other, icon:FileText, tone:'other' },
+  ] : [];
+  return <section className="hive-storage-card" aria-labelledby="storage-title">
+    <header className="hive-storage-heading">
+      <span className="hive-storage-icon"><HardDrive size={20} aria-hidden="true"/></span>
+      <div><h2 id="storage-title">Portalspeicher</h2><p>Originaldateien dieses Business</p></div>
+    </header>
     {usage ? <>
-      <strong>{formatStorage(used)} genutzt · {formatStorage(Math.max(0, usage.budgetBytes - used))} frei</strong>
-      <progress value={Math.min(used, usage.budgetBytes)} max={usage.budgetBytes} aria-label="Speicherbelegung"/>
-      <small>{formatStorage(usage.budgetBytes)} Portalbudget · Fotos und Videos im Original</small>
-      <dl>
-        <dt>Fotos</dt><dd>{formatStorage(usage.bytes.photos)}</dd>
-        <dt>Videos</dt><dd>{formatStorage(usage.bytes.videos)}</dd>
-        <dt>Andere Dateien</dt><dd>{formatStorage(usage.bytes.other)}</dd>
-        {usage.bytes.archived > 0 && <><dt>Davon im Archiv</dt><dd>{formatStorage(usage.bytes.archived)}</dd></>}
+      <div className="hive-storage-summary">
+        <div><span>Belegt</span><strong>{formatStorage(used)}</strong></div>
+        <div><span>Frei</span><strong>{formatStorage(Math.max(0, usage.budgetBytes - used))}</strong></div>
+      </div>
+      <div className="hive-storage-meter" role="meter" aria-label="Portalbudget belegt"
+        aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(used / usage.budgetBytes * 100))}
+        aria-valuetext={`${formatStorage(used)} von ${formatStorage(usage.budgetBytes)}`}>
+        {categories.map(({ tone, bytes }) => <span key={tone} data-tone={tone} style={{ flexBasis:`${bytes / Math.max(used, usage.budgetBytes) * 100}%` }}/>)}
+      </div>
+      <p className="hive-storage-caption">{formatStorage(usage.budgetBytes)} Portalbudget</p>
+      <dl className="hive-storage-breakdown">
+        {categories.map(({ label, bytes, icon:Icon, tone }) => <div key={tone} data-tone={tone}>
+          <dt><Icon size={17} aria-hidden="true"/>{label}</dt><dd>{formatStorage(bytes)}</dd>
+        </div>)}
       </dl>
-      {usage.unknownSizes > 0 && <small>{usage.unknownSizes} Dateien ohne gespeicherte Grössenangabe.</small>}
+      {usage.bytes.archived > 0 && <p className="hive-storage-caption">Davon im Archiv: {formatStorage(usage.bytes.archived)}</p>}
+      {usage.unknownSizes > 0 && <p className="hive-storage-caption">{usage.unknownSizes} Dateien ohne gespeicherte Grössenangabe.</p>}
     </> : <p role="status">{failed ? 'Speicherbelegung konnte nicht geladen werden.' : 'Speicherbelegung wird geladen …'}</p>}
   </section>;
 }
@@ -2518,15 +2534,17 @@ export default function StudioPage() {
           </>}
         </>}
 
-        {tab === 'branding' && settings && <form className="hsv-branding" onSubmit={saveSettings}>
-          {settingsMobileView!=='appearance' && <div className="hsv-brand-preview"><span>{settings.logo_url ? <img src={settings.logo_url} alt="Logo"/> : settings.business_name.charAt(0)}</span><div><strong>{settings.business_name}</strong><small>{activeWorkspace?.role} · Dev-Workspace</small></div></div>}
-          <div className="hive-mobile-subtabs hive-settings-subtabs" role="tablist" aria-label="Business-Einstellungen">
-            <button type="button" role="tab" aria-selected={settingsMobileView==='appearance'} onClick={() => setSettingsMobileView('appearance')}>Erscheinungsbild</button>
-            <button type="button" role="tab" aria-selected={settingsMobileView==='brand'} onClick={() => setSettingsMobileView('brand')}>Brand</button>
-            <button type="button" role="tab" aria-selected={settingsMobileView==='contact'} onClick={() => setSettingsMobileView('contact')}>Kontakt</button>
-            <button type="button" role="tab" aria-selected={settingsMobileView==='billing'} onClick={() => setSettingsMobileView('billing')}>Abrechnung</button>
-            <button type="button" role="tab" aria-selected={settingsMobileView==='data'} onClick={() => setSettingsMobileView('data')}>Daten</button>
-          </div>
+        {tab === 'branding' && settings && <form className="hsv-branding hive-settings-layout" onSubmit={saveSettings}>
+          <div className="hive-settings-business"><Building2 size={17} aria-hidden="true"/><strong>{settings.business_name}</strong></div>
+          <nav className="hive-settings-nav" aria-label="Business-Einstellungen">
+            {([
+              ['appearance','Darstellung',Sun], ['brand','Branding',Palette], ['contact','Kontakt',Mail],
+              ['billing','Abrechnung',CreditCard], ['data','Speicher & Daten',HardDrive],
+            ] as const).map(([id,label,Icon]) => <button key={id} type="button"
+              aria-current={settingsMobileView===id ? 'true' : undefined}
+              onClick={() => setSettingsMobileView(id)}><Icon size={17} aria-hidden="true"/>{label}</button>)}
+          </nav>
+          {settingsMobileView==='data' && activeWorkspaceId && <StorageOverview key={activeWorkspaceId} workspaceId={activeWorkspaceId}/>}
           <section className="hive-settings-section hive-appearance-settings" data-mobile-active={settingsMobileView==='appearance'}><ThemeToggle expanded/></section>
           <section className="hive-settings-section" data-mobile-active={settingsMobileView==='brand'}>
           <label>Business-Name<input autoComplete="organization" value={settings.business_name} onChange={(e) => setSettings({ ...settings, business_name: e.target.value })}/></label>
@@ -2576,7 +2594,6 @@ export default function StudioPage() {
             <button className="hsv-outline" type="button" onClick={() => void archiveBusiness()}><Trash2 size={15}/> Business archivieren</button>
           </div>}
         </form>}
-        {tab === 'branding' && settingsMobileView==='data' && activeWorkspaceId && <StorageOverview key={activeWorkspaceId} workspaceId={activeWorkspaceId}/>}
         {tab === 'branding' && settingsMobileView==='data' && activeWorkspace?.role === 'owner' && <BackupCard key={activeWorkspaceId} workspaceId={activeWorkspaceId} name={workspaceLabel(activeWorkspace)}/>}
         </>}
       </main>

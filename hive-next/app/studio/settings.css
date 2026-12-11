@@ -1,0 +1,66 @@
+.hsv-branding.hive-settings-layout {
+  width: 100%;
+  max-width: 860px;
+  display: grid;
+  gap: 20px;
+}
+.hive-settings-business, .hive-settings-nav, .hive-settings-nav button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.hive-settings-business { font-size: 14px; }
+.hive-settings-nav {
+  flex-wrap: wrap;
+  padding: 0 0 12px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}
+.hive-settings-nav button {
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.hive-settings-nav button:hover, .hive-settings-nav button[aria-current] {
+  border-color: color-mix(in srgb, currentColor 18%, transparent);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.hive-settings-nav button[aria-current] { font-weight: 700; }
+.hive-settings-layout .hive-settings-section[data-mobile-active="false"] { display: none; }
+.hive-storage-card {
+  padding: clamp(16px, 4vw, 30px);
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, currentColor 3%, transparent);
+}
+.hive-storage-heading { display: flex; align-items: center; gap: 13px; margin-bottom: 24px; }
+.hive-storage-heading h2, .hive-storage-heading p, .hive-storage-caption { margin: 0; }
+.hive-storage-heading h2 { font-size: 20px; }
+.hive-storage-heading p, .hive-storage-caption, .hive-storage-summary span { opacity: .75; font-size: 13px; }
+.hive-storage-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; background: color-mix(in srgb, currentColor 9%, transparent); }
+.hive-storage-summary { display: flex; flex-wrap: wrap; gap: 12px 36px; justify-content: space-between; margin-bottom: 12px; }
+.hive-storage-summary span, .hive-storage-summary strong { display: block; }
+.hive-storage-summary strong { font-size: clamp(24px, 4vw, 36px); line-height: 1.2; letter-spacing: -.035em; }
+.hive-storage-meter { display: flex; height: 11px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, currentColor 13%, transparent); margin-bottom: 8px; }
+.hive-storage-meter span { background: var(--storage-tone); flex-shrink: 0; }
+.hive-storage-card [data-tone="photos"] { --storage-tone: #32a9a1; }
+.hive-storage-card [data-tone="videos"] { --storage-tone: #8879ed; }
+.hive-storage-card [data-tone="other"] { --storage-tone: #ad8247; }
+.hive-storage-breakdown { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin: 22px 0 0; }
+.hive-storage-breakdown > div { padding: 13px; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 10px; }
+.hive-storage-breakdown dt { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.hive-storage-breakdown svg { color: var(--storage-tone); flex: none; }
+.hive-storage-breakdown dd { margin: 7px 0 0; font-size: 18px; font-weight: 700; }
+.hive-storage-breakdown + .hive-storage-caption, .hive-storage-caption + .hive-storage-caption { margin-top: 12px; }
+@media (max-width: 540px) {
+  .hive-settings-nav { gap: 4px; }
+  .hive-settings-nav button { padding-inline: 8px; font-size: 13px; }
+  .hive-storage-breakdown { grid-template-columns: 1fr; }
+  .hive-storage-breakdown > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .hive-storage-breakdown dd { margin: 0; }
+}
