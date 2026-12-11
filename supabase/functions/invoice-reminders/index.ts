@@ -1,3 +1,4 @@
+import { renderHeavMail } from "../_shared/heav-mail.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 
 const validMailbox = (value: unknown) => typeof value === "string" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.trim());
@@ -51,7 +52,7 @@ Deno.serve(async (request) => {
       const subject = applyEmailTemplate(template.subject_template, values);
       const text = applyEmailTemplate(template.text_template, values);
       const htmlText = text.split(/\n{2,}/u).map((paragraph) => `<p>${escapeHtml(paragraph).replace(/\n/gu, "<br>")}</p>`).join("");
-      const html = `<div style="font-family:Arial,Helvetica,sans-serif;color:#171816;line-height:1.6">${htmlText}</div>`;
+      const html = renderHeavMail(`${htmlText}`);
       try {
         const response = await fetch("https://api.resend.com/emails", {
           method: "POST",
