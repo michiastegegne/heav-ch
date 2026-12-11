@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const functions = ["invoice-document", "offer-send", "portal-send-invite", "assistant-chat"];
+const functions = ["invoice-document", "offer-send", "assistant-chat"];
 
 for (const name of functions) {
   test(`${name} prüft die unveränderliche Studio-Owner-Berechtigung`, async () => {

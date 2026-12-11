@@ -147,11 +147,11 @@ test("Portal bietet owner-geschützte Bearbeitung für Kunden, Projekte, Rechnun
 
 test("Login loads the cache-safe owner-authority client", async () => {
   const html = await readFile(new URL("../login/index.html", import.meta.url), "utf8");
-  assert.match(html, /\/login\/assets\/login\.js\?v=20260918-text-shimmer-1/);
+  assert.match(html, /\/login\/assets\/login\.js\?v=20261211-heav-login-email/);
 });
 
 test("Portal lädt die atomare Kontowechsel-Logik cache-sicher", () => {
-  assert.match(clientHtml, /src="\/portal\/assets\/portal\.js\?v=crm-multi-membership-3"/);
+  assert.match(clientHtml, /src="\/portal\/assets\/portal\.js\?v=gallery-sharing-4-20261209"/);
 });
 
 test("Assistant Edge Function requires gateway JWT verification", async () => {
