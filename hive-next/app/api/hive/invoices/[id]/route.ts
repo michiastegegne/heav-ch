@@ -14,6 +14,7 @@ const draftSchema = z.object({
   items: z.array(z.object({
     description: z.string().trim().min(1).max(500),
     quantity: z.number().positive().max(1_000_000),
+    unit: z.enum(['h', 'Stk.', 'Pauschale']).nullable().optional(),
     unitPriceRappen: z.number().int().min(0).max(9_000_000_000),
   })).min(1).max(10),
 }).refine((value) => value.dueDate >= value.issueDate, {
@@ -28,6 +29,7 @@ async function resolveInvoice(
     .from('invoices')
     .select('id, workspace_id, customer_id, project_id, invoice_number, issue_date, due_date, status, currency, tax_rate, subtotal_rappen, tax_rappen, total_rappen, notes, is_legacy, number_finalized, created_at')
     .eq('id', invoiceId)
+    .is('deleted_at',null)
     .single();
   if (error || !data) throw error || new Error('Invoice not found');
   await assertWorkspaceAllowed(data.workspace_id, supabase);
@@ -51,7 +53,7 @@ export async function GET(
 
     const { data: items, error } = await supabase
       .from('invoice_items')
-      .select('id, position, description, quantity, unit_price_rappen')
+      .select('id, position, description, quantity, unit, unit_price_rappen')
       .eq('workspace_id', workspaceId)
       .eq('invoice_id', invoiceId)
       .order('position');
@@ -92,6 +94,7 @@ export async function PATCH(
       p_items: payload.items.map((item) => ({
         description: item.description,
         quantity: item.quantity,
+        unit: item.unit ?? null,
         unit_price_rappen: item.unitPriceRappen,
       })),
     });
@@ -122,27 +125,13 @@ export async function DELETE(
     const supabase = await requireHiveDataAccess();
     const invoice = await resolveInvoice(supabase, invoiceId);
 
-    if (invoice.is_legacy) {
-      return Response.json({ error: 'Archivierte Dev-Kopien können nicht gelöscht werden.' }, { status: 409 });
-    }
-
-    const { error } = await supabase.rpc('delete_workspace_invoice_draft', {
-      p_invoice_id: invoiceId,
+    const { error } = await supabase.rpc('crm_set_deleted', {
+      p_id: invoiceId,
+      p_workspace_id: invoice.workspace_id,
+      p_kind: 'invoice',
+      p_restore: false,
     });
-
-    if (error) {
-      const message = String(error.message || '');
-      if (message.includes('only unissued draft invoices')) {
-        return Response.json({ error: 'Nur noch nicht ausgestellte Rechnungsentwürfe können gelöscht werden.' }, { status: 409 });
-      }
-      if (message.includes('issued invoice is immutable')) {
-        return Response.json({ error: 'Ausgestellte Rechnungen sind unveränderlich.' }, { status: 409 });
-      }
-      if (message.includes('send is in progress')) {
-        return Response.json({ error: 'Die Rechnung wird gerade versendet und kann nicht gelöscht werden.' }, { status: 409 });
-      }
-      throw error;
-    }
+    if (error) throw error;
 
     return new Response(null, { status: 204 });
   } catch (error) {

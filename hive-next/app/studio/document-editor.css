@@ -227,6 +227,9 @@ html[data-theme="dark"] .hive-document {
   padding: 20px 0;
   border-bottom: 1px solid var(--doc-line);
 }
+.hive-document-line-with-unit {
+  grid-template-columns: minmax(70px, 0.7fr) minmax(94px, 0.9fr) minmax(115px, 1.1fr) minmax(105px, 1fr);
+}
 .hive-document-line-heading {
   grid-column: 1/-1;
   display: flex;
@@ -512,6 +515,8 @@ html[data-theme="dark"] .hive-document {
     gap: 14px;
     padding: 18px 0;
   }
+  .hive-document-line-with-unit { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .hive-document-line-with-unit .hive-document-line-total { grid-column: 1/-1; }
   .hive-document-line-total {
     grid-column: 1/-1;
     flex-direction: row;
@@ -599,3 +604,13 @@ html[data-theme="dark"] .hive-document {
     padding: 18px 16px;
   }
 }
+
+/* Additional document details: native, keyboard-accessible disclosure. */
+.hive-document-info > summary { display:flex; align-items:center; gap:10px; padding:20px 24px; font-weight:600; cursor:pointer; list-style:none; }
+.hive-document-info > summary::-webkit-details-marker { display:none; }
+.hive-document-info > summary::after { content:"+"; margin-left:auto; color:var(--doc-muted); font-size:20px; }
+.hive-document-info[open] > summary::after { content:"−"; }
+.hive-document-info > summary:focus-visible { outline:2px solid currentColor; outline-offset:-4px; }
+.hive-document-info .hive-document-notes { display:grid; gap:16px; padding-top:0; }
+.hive-document-info textarea { min-height:100px; }
+@media(max-width:760px){.hive-document-info > summary{padding:18px 16px;}}

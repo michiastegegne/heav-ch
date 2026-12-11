@@ -26,8 +26,10 @@ export async function GET(request: Request) {
     await assertWorkspaceAllowed(workspaceId, supabase);
     const { data, error } = await supabase
       .from('projects')
-      .select('id, workspace_id, customer_id, department_id, title, description, status, budget_rappen, start_date, due_date, created_at, updated_at, customers(company, contact_name)')
+      .select('id, workspace_id, customer_id, department_id, title, description, status, budget_rappen, start_date, due_date, lightroom_album_url, created_at, updated_at, customers!inner(company, contact_name, deleted_at)')
       .eq('workspace_id', workspaceId)
+      .is('deleted_at', null)
+      .is('customers.deleted_at', null)
       .order('created_at', { ascending: false });
     if (error) throw error;
     return Response.json({ projects: data ?? [] }, { headers: { 'Cache-Control': 'private, no-store' } });
@@ -69,7 +71,7 @@ export async function POST(request: Request) {
         start_date: payload.startDate || null,
         due_date: payload.dueDate || null,
       })
-      .select('id, workspace_id, customer_id, department_id, title, description, status, budget_rappen, start_date, due_date, created_at, updated_at')
+      .select('id, workspace_id, customer_id, department_id, title, description, status, budget_rappen, start_date, due_date, lightroom_album_url, created_at, updated_at')
       .single();
     if (error) throw error;
     return Response.json({ project: data }, { status: 201 });

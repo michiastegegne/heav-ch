@@ -31,6 +31,7 @@ export async function POST(
       .from('invoices')
       .select('workspace_id, customer_id, project_id, invoice_number, tax_rate, notes, number_finalized, status, is_legacy')
       .eq('id', invoiceId)
+      .is('deleted_at',null)
       .single();
     if (invoiceLookupError || !invoice) throw invoiceLookupError || new Error('Invoice not found');
     await assertWorkspaceAllowed(invoice.workspace_id, supabase);
@@ -38,7 +39,7 @@ export async function POST(
     if (input.action === 'duplicate') {
       const { data: items, error: itemsError } = await supabase
         .from('invoice_items')
-        .select('description, quantity, unit_price_rappen')
+        .select('description, quantity, unit, unit_price_rappen')
         .eq('workspace_id', invoice.workspace_id)
         .eq('invoice_id', invoiceId)
         .order('position');
@@ -61,6 +62,7 @@ export async function POST(
         p_items:items.map((item) => ({
           description:item.description,
           quantity:Number(item.quantity),
+          unit:item.unit,
           unit_price_rappen:Number(item.unit_price_rappen),
         })),
       });

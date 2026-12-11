@@ -30,12 +30,17 @@ export async function GET(request: Request) {
 
     const { data, error } = await supabase
       .from('offers')
-      .select('id, workspace_id, customer_id, project_id, offer_number, title, issue_date, valid_until, status, notes, terms, subtotal_rappen, tax_rappen, total_rappen, accepted_at, created_at, updated_at, customers(company, contact_name)')
+      .select('id, workspace_id, customer_id, project_id, offer_number, title, issue_date, valid_until, status, notes, terms, subtotal_rappen, tax_rappen, total_rappen, accepted_at, created_at, updated_at, customers!inner(company, contact_name, deleted_at)')
       .eq('workspace_id', workspaceId)
+      .is('deleted_at', null)
+      .is('customers.deleted_at', null)
       .order('issue_date', { ascending: false });
 
     if (error) throw error;
-    const offers = (data ?? []).map((offer) => ({
+    const {data:archivedProjects,error:projectError}=await supabase.from('projects').select('id').eq('workspace_id',workspaceId).not('deleted_at','is',null);
+    if(projectError) throw projectError;
+    const hidden=new Set((archivedProjects??[]).map(project=>project.id));
+    const offers = (data ?? []).filter((offer) => !offer.project_id || !hidden.has(offer.project_id)).map((offer) => ({
       ...offer,
       tax_rate: Number(offer.subtotal_rappen) > 0
         ? Math.round((Number(offer.tax_rappen) / Number(offer.subtotal_rappen)) * 10000) / 100

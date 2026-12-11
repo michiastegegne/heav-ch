@@ -66,21 +66,13 @@ export async function DELETE(
     const supabase = await requireHiveDataAccess();
     await assertWorkspaceAllowed(workspaceId, supabase);
 
-    const { error } = await supabase.rpc('delete_workspace_customer', {
-      p_customer_id: customerId,
+    const { error } = await supabase.rpc('crm_set_deleted', {
+      p_id: customerId,
       p_workspace_id: workspaceId,
+      p_kind: 'customer',
+      p_restore: false,
     });
-
-    if (error) {
-      const message = String(error.message || '');
-      if (message.includes('linked records')) {
-        return Response.json(
-          { error: 'Kunde hat noch verknüpfte Projekte, Dokumente oder Portal-Daten.' },
-          { status: 409 },
-        );
-      }
-      throw error;
-    }
+    if (error) throw error;
 
     return new Response(null, { status: 204 });
   } catch (error) {

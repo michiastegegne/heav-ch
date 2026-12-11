@@ -21,6 +21,12 @@ const invoicePreviewTitle = document.querySelector("#invoice-preview-title");
 const invoicePreviewFrame = document.querySelector("#invoice-preview-frame");
 const invoicePreviewLoading = document.querySelector("#invoice-preview-loading");
 const invoicePreviewDownload = document.querySelector("#invoice-preview-download");
+const photoDialog = document.querySelector('#client-photo-dialog');
+const photoImage = document.querySelector('#client-photo-image');
+const photoLoading = document.querySelector('#client-photo-loading');
+const photoTitle = document.querySelector('#client-photo-title');
+const photoSelect = document.querySelector('#client-photo-select');
+let activePhotoId = null;
 let supabase;
 let previewBlob = null;
 let previewFilename = "Rechnung.pdf";
@@ -28,9 +34,10 @@ let previewUrl = null;
 let memberships = [];
 let activeMembership = null;
 let activeCustomerId = null;
-let portalData = { projects: [], invoices: [], files: [], offers: [] };
+let portalData = { projects: [], invoices: [], files: [], offers: [], selections: [] };
 let activeOfferId = null;
 let portalUserId = null;
+const thumbnailCache = new Map();
 
 function customerPreferenceKey(userId) {
   return `heav-portal-customer:${userId}`;
@@ -91,28 +98,66 @@ function renderProjects(projects) {
 function renderInvoices(invoices) {
   invoicesEl.innerHTML = invoices.length ? invoices.map((invoice) => `<article class="record"><div><strong>${esc(invoice.invoice_number)}</strong><small>Fällig ${date(invoice.due_date)} · ${chf(invoice.total_rappen)}</small><div class="portal-document-actions"><button class="text-button" type="button" data-invoice-preview="${esc(invoice.id)}">Vorschau</button><button class="text-button" type="button" data-invoice-download="${esc(invoice.id)}">PDF herunterladen</button></div></div><span class="status ${esc(invoice.status)}">${esc(status(invoice.status))}</span></article>`).join("") : empty("Für dieses Kundenkonto sind aktuell keine Rechnungen freigegeben.");
 }
+function groupOfferItems(items) {
+  const groups = [];
+  for (const item of [...items].sort((a,b)=>a.position-b.position)) {
+    const raw = item.description.trim();
+    const match = raw.match(/^(?:\d{2}\s+)?(Pre[- ]Production|Post[- ]Production|Production)\s*[·:–—|]\s*(.+)$/i)
+      || raw.match(/^\d{2}\s+([^·]+?)\s*·\s*(.+)$/);
+    const name = match ? match[1].trim() : '';
+    const label = match ? match[2].trim() : raw;
+    const amount = Math.round(Number(item.quantity)*Number(item.unit_price_rappen));
+    let group=groups[groups.length-1];
+    if (!group || group.name!==name) { group={name,items:[],total:0}; groups.push(group); }
+    group.items.push({item,label,amount}); group.total+=amount;
+  }
+  return groups;
+}
+
 function renderOffers(offers) {
   offersEl.innerHTML = offers.length ? offers.map((offer) => {
     const items = (offer.offer_items || []).sort((a, b) => a.position - b.position);
     const selected = offer.id === new URLSearchParams(window.location.search).get("offer");
     const isAvailable = offer.status === "sent" && offer.valid_until >= new Date().toISOString().slice(0, 10);
-    return `<article class="offer-card ${selected ? "is-selected" : ""}" id="offer-${esc(offer.id)}"><div class="offer-card-head"><div><span class="eyebrow">OFF ${esc(offer.offer_number)}</span><h3>${esc(offer.title)}</h3><span class="offer-reference">Gültig bis ${date(offer.valid_until)}</span></div><span class="status ${esc(offer.status)}">${esc(status(offer.status))}</span></div>${offer.notes ? `<p>${esc(offer.notes)}</p>` : ""}<div class="offer-items">${items.map((item) => `<div class="offer-item"><span>${esc(item.description)}<small>${esc(item.quantity)} × ${chf(item.unit_price_rappen)}</small></span><strong>${chf(Math.round(Number(item.quantity) * Number(item.unit_price_rappen)))}</strong></div>`).join("")}</div><div class="offer-total"><span>Total inkl. MWST</span><strong>${chf(offer.total_rappen)}</strong></div><p class="offer-legal-copy">${esc(offer.terms)}</p><div class="offer-actions">${isAvailable ? `<button class="primary-button" type="button" data-accept-offer="${esc(offer.id)}">Offerte annehmen <span aria-hidden="true">↗</span></button>` : offer.status === "accepted" ? `<span class="offer-accepted">Verbindlich angenommen am ${dateTime(offer.accepted_at)}</span>` : ""}</div></article>`;
+    return `<article class="offer-card ${selected ? "is-selected" : ""}" id="offer-${esc(offer.id)}"><div class="offer-card-head"><div><span class="eyebrow">OFF ${esc(offer.offer_number)}</span><h3>${esc(offer.title)}</h3><span class="offer-reference">Gültig bis ${date(offer.valid_until)}</span></div><span class="status ${esc(offer.status)}">${esc(status(offer.status))}</span></div>${offer.notes ? `<p>${esc(offer.notes)}</p>` : ""}<div class="offer-items">${groupOfferItems(items).map(group=>`<div class="offer-group">${group.name ? `<div class="offer-group-head"><strong>${esc(group.name)}</strong><strong>${chf(group.total)}</strong></div>` : ''}${group.items.map(({item,label,amount})=>`<div class="offer-item"><span>${esc(label)}<small>${esc(item.quantity)} × ${chf(item.unit_price_rappen)}</small></span><strong>${chf(amount)}</strong></div>`).join('')}</div>`).join('')}</div><div class="offer-total"><span>Total inkl. MWST</span><strong>${chf(offer.total_rappen)}</strong></div><details class="offer-terms-details"><summary><span class="offer-info-symbol" aria-hidden="true">i</span> Weitere Informationen und Bedingungen</summary><p class="offer-legal-copy">${esc(offer.terms)}</p></details><div class="offer-actions">${isAvailable ? `<button class="primary-button" type="button" data-accept-offer="${esc(offer.id)}">Offerte annehmen <span aria-hidden="true">↗</span></button>` : offer.status === "accepted" ? `<span class="offer-accepted">Verbindlich angenommen am ${dateTime(offer.accepted_at)}</span>` : ""}</div></article>`;
   }).join("") : empty("Aktuell liegt keine Offerte für dieses Kundenkonto vor.");
 }
 function renderFiles(files) {
-  filesEl.innerHTML = files.length ? files.map((file) => `<article class="file-row"><div><span class="file-kind">${esc(kind(file.kind))}</span><strong>${esc(file.title)}</strong><small>${esc(file.original_filename)}</small></div>${file.download_enabled ? `<button class="download-button" type="button" data-file-id="${esc(file.id)}">Download</button>` : ""}</article>`).join("") : empty("Noch keine Dateien freigegeben. Sobald eine Galerie, Offerte oder Delivery bereitsteht, erscheint sie hier.");
+  const selected = new Set(portalData.selections.map((selection) => selection.file_id));
+  const photos=files.filter(file=>file.kind==='image'||file.kind==='gallery');
+  const documents=files.filter(file=>file.kind!=='image'&&file.kind!=='gallery');
+  const image=(file)=>file.preview_blob_path ? `<button class="file-preview-button" type="button" data-preview-file="${esc(file.id)}" aria-label="${esc(file.title)} ansehen"><img class="file-thumbnail" data-thumbnail-file="${esc(file.id)}" ${thumbnailCache.has(file.id) ? `src="${esc(thumbnailCache.get(file.id))}"` : ''} alt="" loading="lazy"/></button>` : `<button class="file-preview-button file-no-thumbnail" type="button" data-preview-file="${esc(file.id)}">Foto ansehen</button>`;
+  filesEl.innerHTML = files.length ? `${photos.length ? `<div class="client-photo-grid">${photos.map(file=>`<article class="client-photo-card">${image(file)}<div class="client-photo-card-body"><strong>${esc(file.title)}</strong><small>${esc(file.original_filename)}</small><div class="file-actions"><button class="favorite-button ${selected.has(file.id) ? 'is-selected' : ''}" type="button" data-select-file="${esc(file.id)}" aria-pressed="${selected.has(file.id)}" aria-label="${selected.has(file.id) ? 'Auswahl entfernen' : 'Bild auswählen'}">${selected.has(file.id) ? '♥ Ausgewählt' : '♡ Auswählen'}</button>${file.download_enabled ? `<button class="download-button" type="button" data-file-id="${esc(file.id)}">Download</button>` : ''}</div></div></article>`).join('')}</div>` : ''}${documents.map(file=>`<article class="file-row"><div><span class="file-kind">${esc(kind(file.kind))}</span><strong>${esc(file.title)}</strong><small>${esc(file.original_filename)}</small></div>${file.download_enabled ? `<button class="download-button" type="button" data-file-id="${esc(file.id)}">Download</button>` : ''}</article>`).join('')}` : empty("Noch keine Dateien freigegeben. Sobald eine Galerie, Offerte oder Delivery bereitsteht, erscheint sie hier.");
+  void loadThumbnails();
+}
+async function loadThumbnails() {
+  const images=Array.from(filesEl.querySelectorAll('[data-thumbnail-file]')).filter(image=>!thumbnailCache.has(image.dataset.thumbnailFile));
+  if(!images.length)return;
+  const {data:{session}}=await supabase.auth.getSession();
+  if(!session)return;
+  await Promise.all(images.map(async image=>{
+    const id=image.dataset.thumbnailFile;
+    try{
+      const response=await fetch(`https://os.michiastegegne.com/api/hive/portal-file/${encodeURIComponent(id)}?thumbnail=1`,{headers:{Authorization:`Bearer ${session.access_token}`}});
+      if(!response.ok)return;
+      const {signedUrl}=await response.json();
+      thumbnailCache.set(id,signedUrl);
+      if(image.isConnected)image.src=signedUrl;
+    }catch{ /* Thumbnail is optional. */ }
+  }));
 }
 async function loadCustomerData(membership) {
   const customerId = membership.customer_id;
   const departmentId = membership.department_id;
-  const [projects, invoices, files, offers] = await Promise.all([
+  const [projects, invoices, files, offers, selections] = await Promise.all([
     supabase.from("projects").select("id,title,description,status,start_date,due_date").eq("customer_id", customerId).eq("department_id", departmentId).order("created_at", { ascending: false }),
     supabase.from("invoices").select("id,invoice_number,due_date,total_rappen,status").eq("customer_id", customerId).eq("department_id", departmentId).order("issue_date", { ascending: false }),
-    supabase.from("customer_files").select("id,title,original_filename,storage_bucket,storage_path,kind,download_enabled").eq("customer_id", customerId).eq("department_id", departmentId).order("published_at", { ascending: false }),
+    supabase.from("customer_files").select("id,workspace_id,title,original_filename,storage_bucket,storage_path,preview_blob_path,kind,download_enabled").eq("customer_id", customerId).eq("department_id", departmentId).order("published_at", { ascending: false }),
     supabase.from("offers").select("id,offer_number,title,valid_until,status,notes,terms,total_rappen,accepted_at,offer_items(id,position,description,quantity,unit_price_rappen)").eq("customer_id", customerId).eq("department_id", departmentId).order("issue_date", { ascending: false }),
+    supabase.from("customer_file_selections").select("file_id").eq("customer_id", customerId).eq("user_id", portalUserId),
   ]);
-  [projects, invoices, files, offers].forEach((result) => { if (result.error) throw result.error; });
-  return { projects: projects.data || [], invoices: invoices.data || [], files: files.data || [], offers: offers.data || [] };
+  [projects, invoices, files, offers, selections].forEach((result) => { if (result.error) throw result.error; });
+  return { projects: projects.data || [], invoices: invoices.data || [], files: files.data || [], offers: offers.data || [], selections: selections.data || [] };
 }
 function renderCustomerData(data) {
   portalData = data;
@@ -150,10 +195,55 @@ async function setActiveMembership(membershipId) {
 }
 
 async function downloadFile(file) {
+  if (file.storage_bucket === 'vercel-blob') {
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData.session) throw new Error('Bitte melde dich erneut an.');
+    const response = await fetch(`https://os.michiastegegne.com/api/hive/portal-file/${encodeURIComponent(file.id)}`, {
+      headers: { Authorization: `Bearer ${sessionData.session.access_token}` },
+    });
+    if (!response.ok) throw new Error('Datei ist derzeit nicht verfügbar.');
+    const { signedUrl } = await response.json();
+    window.location.assign(signedUrl);
+    return;
+  }
   const { data, error } = await supabase.storage.from(file.storage_bucket).createSignedUrl(file.storage_path, 60, { download: file.original_filename });
   if (error) throw new Error("Datei ist derzeit nicht verfügbar.");
   window.location.assign(data.signedUrl);
 }
+async function previewPhoto(file) {
+  activePhotoId=file.id;
+  photoTitle.textContent=file.title;
+  photoImage.removeAttribute('src');
+  photoImage.alt=file.title;
+  photoLoading.hidden=false;
+  photoSelect.dataset.selectFile=file.id;
+  updatePhotoSelection();
+  photoDialog.showModal();
+  try {
+    let signedUrl;
+    if(file.storage_bucket==='vercel-blob') {
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session)throw new Error('Bitte erneut anmelden.');
+      const response=await fetch(`https://os.michiastegegne.com/api/hive/portal-file/${encodeURIComponent(file.id)}?preview=1`,{headers:{Authorization:`Bearer ${session.access_token}`}});
+      if(!response.ok)throw new Error('Foto nicht verfügbar.');
+      ({signedUrl}=await response.json());
+    } else {
+      const {data,error}=await supabase.storage.from(file.storage_bucket).createSignedUrl(file.storage_path,3600);
+      if(error||!data)throw error||new Error('Foto nicht verfügbar.');
+      signedUrl=data.signedUrl;
+    }
+    if(activePhotoId===file.id)photoImage.src=signedUrl;
+  } catch(error) {if(activePhotoId===file.id)photoLoading.textContent=error.message||'Foto nicht verfügbar.';}
+}
+function updatePhotoSelection(){
+  const selected=portalData.selections.some(item=>item.file_id===activePhotoId);
+  photoSelect.classList.toggle('is-selected',selected);
+  photoSelect.setAttribute('aria-pressed',String(selected));
+  photoSelect.textContent=selected?'♥ Ausgewählt':'♡ Auswählen';
+}
+photoImage.addEventListener('load',()=>{photoLoading.hidden=true;});
+photoDialog.addEventListener('close',()=>{activePhotoId=null;photoImage.removeAttribute('src');photoLoading.textContent='Foto wird geladen …';});
+photoSelect.addEventListener('click',()=>{const button=filesEl.querySelector(`[data-select-file="${CSS.escape(activePhotoId)}"]`);button?.click();});
 async function invoicePdf(invoiceId) {
   const { data } = await supabase.auth.getSession();
   const response = await fetch(`${HEAV_ADMIN_CONFIG.supabaseUrl}/functions/v1/invoice-document`, {
@@ -264,6 +354,25 @@ async function loadPortal() {
     } finally { button.disabled = false; }
   });
   filesEl.addEventListener("click", async (event) => {
+    const select = event.target.closest('[data-select-file]');
+    if (select) {
+      const file = portalData.files.find((item) => item.id === select.dataset.selectFile);
+      if (!file || !activeMembership || !portalUserId) return;
+      select.disabled = true;
+      try {
+        const exists = portalData.selections.some((item) => item.file_id === file.id);
+        const result = exists
+          ? await supabase.from('customer_file_selections').delete().eq('file_id', file.id).eq('user_id', portalUserId)
+          : await supabase.from('customer_file_selections').insert({file_id:file.id,customer_id:activeMembership.customer_id,workspace_id:file.workspace_id,user_id:portalUserId});
+        if (result.error) throw result.error;
+        portalData.selections = exists ? portalData.selections.filter((item) => item.file_id !== file.id) : [...portalData.selections,{file_id:file.id}];
+        renderFiles(portalData.files);
+        if(activePhotoId===file.id)updatePhotoSelection();
+      } catch (error) { select.disabled = false; alert(error.message || 'Auswahl konnte nicht gespeichert werden.'); }
+      return;
+    }
+    const preview=event.target.closest('[data-preview-file]');
+    if(preview){const file=portalData.files.find(item=>item.id===preview.dataset.previewFile);if(file)void previewPhoto(file);return;}
     const button = event.target.closest("[data-file-id]");
     if (!button) return;
     const file = portalData.files.find((item) => item.id === button.dataset.fileId);
@@ -275,6 +384,9 @@ async function loadPortal() {
     const button = event.target.closest("[data-accept-offer]");
     if (!button) return;
     activeOfferId = button.dataset.acceptOffer;
+    const terms = button.closest(".offer-card")?.querySelector(".offer-terms-details .offer-legal-copy")?.textContent || "";
+    const dialogTerms = document.querySelector("#offer-accept-terms");
+    if (dialogTerms) dialogTerms.textContent = terms;
     offerAcceptDialog.showModal();
     offerAcceptConfirm.focus({ preventScroll: true });
   });
