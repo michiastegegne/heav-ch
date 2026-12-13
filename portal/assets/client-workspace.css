@@ -132,3 +132,39 @@ html { scroll-behavior:auto; scroll-padding-top:86px; }
   .invoice-preview-shell>footer { flex-wrap:wrap; gap:8px; }
 }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; } }
+
+.portal-layout {
+  display:grid;
+  grid-template-columns:210px minmax(0,1fr);
+  gap:24px;
+  max-width:1320px;
+  margin-inline:auto;
+  padding:0 24px;
+}
+.portal .portal-layout main { width:100%; padding-inline:0; }
+.portal-sidebar {
+  position:sticky;
+  top:20px;
+  align-self:start;
+  margin-top:44px;
+  padding:8px;
+  border:1px solid var(--client-line);
+  border-radius:16px;
+  background:#202020;
+}
+.portal-sidebar summary { padding:12px; font-weight:600; cursor:pointer; }
+.portal-sidebar .portal-nav {
+  position:static;
+  display:grid;
+  gap:4px;
+  margin:0;
+  padding:4px 0 0;
+  border:0;
+  background:transparent;
+}
+.portal-sidebar .portal-nav a { justify-content:flex-start; padding-inline:12px; }
+@media (max-width:760px) {
+  .portal-layout { display:block; padding-inline:16px; }
+  .portal-sidebar { position:static; margin-top:16px; }
+  .portal .portal-layout main { padding-inline:0; }
+}

@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="/portal/assets/portal-enhancements.css?v=20260909-motion" />
     <link rel="stylesheet" href="/portal/assets/portal-offers.css?v=20260910-offers" />
     <link rel="stylesheet" href="/portal/assets/portal-document-preview.css?v=20260910-embedded" />
-    <link rel="stylesheet" href="/portal/assets/client-workspace.css?v=portal-design-20261213" />
+    <link rel="stylesheet" href="/portal/assets/client-workspace.css?v=portal-navigation-20261213" />
     <link rel="stylesheet" href="/portal/assets/portal-media.css?v=lightroom-album-20261211" />
     <link rel="stylesheet" href="/admin/assets/crm-theme.css?v=shadcn-dark-1" />
   </head>
@@ -19,17 +19,22 @@
     <div class="loading-screen" id="loading-screen" aria-live="polite"><strong>HEAV</strong><span>Portal wird geladen …</span></div>
     <div class="portal" id="portal" hidden>
       <header class="site-header"><a class="brand" href="/" aria-label="Zur HEAV Website">HEAV</a><div class="header-actions"><span class="secure-label">GESCHÜTZTES KUNDENPORTAL</span><button class="text-button" id="logout-button" type="button">Abmelden</button></div></header>
-      <main>
+      <div class="portal-layout">
+        <details class="portal-sidebar" open>
+          <summary>Portalmenü</summary>
+          <nav class="portal-nav" aria-label="Projektbereiche"><a href="#projects-heading">Projekte</a><a href="#media-heading" id="media-nav" hidden>Medien</a><a href="#offers-heading">Offerten</a><a href="#invoices-heading">Rechnungen</a><a href="#files-heading">Dateien</a></nav>
+        </details>
+        <main>
         <section class="portal-hero" aria-labelledby="portal-title"><span class="eyebrow">DEIN KUNDENBEREICH</span><h1 id="portal-title">Gemeinsam zum Ergebnis.</h1><p id="portal-intro">Vereinbarungen, Dateien und Rechnungen. Alles für unsere Zusammenarbeit.</p></section>
         <section class="portal-account-switcher" id="portal-customer-switcher" aria-labelledby="portal-customer-switcher-title" hidden><div><span class="eyebrow">KONTEXT</span><h2 id="portal-customer-switcher-title">Kundenkonto</h2><p>Wähle, für welches Kundenkonto du die freigegebenen Daten sehen möchtest.</p><p id="portal-customer-loading" class="portal-customer-loading" role="status" aria-live="polite" hidden>Kundenkonto wird geladen …</p></div><label><span class="sr-only">Aktives Kundenkonto</span><select id="portal-customer-select"></select></label></section>
         <section id="portal-next-step" class="portal-next-step" aria-label="Nächster Schritt"></section>
-        <nav class="portal-nav" aria-label="Projektbereiche"><a href="#projects-heading">Projekte</a><a href="#media-heading" id="media-nav" hidden>Medien</a><a href="#offers-heading">Offerten</a><a href="#invoices-heading">Rechnungen</a><a href="#files-heading">Dateien</a></nav>
         <section class="portal-section" aria-labelledby="projects-heading"><div class="section-head"><div><span class="eyebrow">PROJEKTE</span><h2 id="projects-heading">Aktuelle Arbeit</h2></div><span class="count" id="project-count"></span></div><div class="project-grid" id="portal-projects"></div></section>
         <section class="portal-section" id="media-section" aria-labelledby="media-heading" hidden><div class="section-head"><div><span class="eyebrow">DEINE MEDIEN</span><h2 id="media-heading">Filme & Galerien</h2></div></div><div id="portal-media"></div></section>
         <section class="portal-section" aria-labelledby="offers-heading"><div class="section-head"><div><span class="eyebrow">OFFERTEN</span><h2 id="offers-heading">Deine Offerten</h2></div></div><div class="offer-list" id="portal-offers"></div></section>
         <section class="portal-section split-section"><div class="section-block" aria-labelledby="invoices-heading"><div class="section-head"><div><span class="eyebrow">RECHNUNGEN</span><h2 id="invoices-heading">Abrechnung</h2></div></div><div class="record-list" id="portal-invoices"></div></div><div class="section-block" aria-labelledby="files-heading"><div class="section-head"><div><span class="eyebrow">DELIVERY</span><h2 id="files-heading">Dateien & Dokumente</h2></div></div><div class="file-list" id="portal-files"></div></div></section>
         <section class="portal-section feedback-section" aria-labelledby="feedback-heading"><div><span class="eyebrow">FEEDBACK</span><h2 id="feedback-heading">Deine Erfahrung mit HEAV</h2><p>Deine Rezension wird vor einer allfälligen Veröffentlichung persönlich geprüft.</p></div><form id="review-form" class="review-form"><label><span>Name für die Rezension</span><input name="reviewer_name" autocomplete="name" maxlength="120" required /></label><label id="review-customer-field" hidden><span>Kundenkonto</span><select name="customer_id" id="review-customer"></select></label><label><span>Deine Rezension</span><textarea name="body" minlength="20" maxlength="2000" required placeholder="Wie war die Zusammenarbeit?"></textarea></label><p id="review-message" class="form-message" role="status" aria-live="polite"></p><button class="primary-button" type="submit">Rezension senden <span aria-hidden="true">↗</span></button></form></section>
-      </main>
+        </main>
+      </div>
       <footer>HEAV Filmproduktion Schweiz · Private Daten werden nur für dein Kundenkonto bereitgestellt.</footer>
     </div>
     <dialog class="invoice-preview-dialog" id="invoice-preview-dialog" aria-labelledby="invoice-preview-title"><section class="invoice-preview-shell"><header><div><span class="eyebrow">RECHNUNG</span><h2 id="invoice-preview-title">PDF-Vorschau</h2></div><form method="dialog"><button class="invoice-preview-close" aria-label="PDF-Vorschau schliessen" title="Schliessen">×</button></form></header><div class="invoice-preview-stage"><p class="invoice-preview-loading" id="invoice-preview-loading" role="status">PDF wird geladen …</p><iframe id="invoice-preview-frame" title="Rechnungs-PDF Vorschau"></iframe></div><footer><button class="secondary-button" id="invoice-preview-download" type="button" disabled>PDF herunterladen</button><form method="dialog"><button class="text-button" type="submit">Schliessen</button></form></footer></section></dialog>
