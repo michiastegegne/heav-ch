@@ -35,3 +35,43 @@
 
 /* Consistent offer sections and line-item hierarchy. */
 .share-offer-group{margin-top:16px;border-top:1px solid #383838}.share-offer-group-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 0 8px;font-size:15px;letter-spacing:-.015em}.share-offer-line{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:8px 0;border-top:0;font-size:14px}.share-offer-group-head+.share-offer-line{padding-top:4px}.share-offer-group-head strong:last-child,.share-offer-line>strong{white-space:nowrap;font-variant-numeric:tabular-nums}.share-offer-line>div{min-width:0;overflow-wrap:anywhere}.share-offer-line small{display:block;margin-top:3px;font-size:11px;color:#aaa}.share-offer-line>strong{font-size:13px;font-weight:500}.share-offer-group .share-offer-line+.share-offer-line{border-top:1px solid #292929}
+
+.share-layout {
+  display:grid;
+  grid-template-columns:210px minmax(0,1fr);
+  gap:24px;
+  max-width:1320px;
+  margin-inline:auto;
+  padding:0 24px;
+}
+.share-portal .share-layout > main {
+  width:100%;
+  min-width:0;
+}
+.share-sidebar {
+  position:sticky;
+  top:20px;
+  align-self:start;
+  margin-top:44px;
+  padding:8px;
+  border:1px solid var(--ref-app-edge,#464646);
+  border-radius:16px;
+  background:#202020;
+}
+.share-sidebar summary { padding:12px; font-weight:600; cursor:pointer; }
+.share-portal .share-sidebar nav {
+  display:grid;
+  gap:4px;
+  margin:0;
+  padding:4px 0 0;
+  border:0;
+}
+.share-portal .share-sidebar nav button {
+  text-align:left;
+  padding-inline:12px;
+}
+@media (max-width:760px) {
+  .share-layout { display:block; padding-inline:16px; }
+  .share-sidebar { position:static; margin-top:16px; }
+  html[data-theme] body .share-portal .share-layout > main { padding-inline:0; }
+}
