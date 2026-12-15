@@ -168,3 +168,28 @@ html { scroll-behavior:auto; scroll-padding-top:86px; }
   .portal-sidebar { position:static; margin-top:16px; }
   .portal .portal-layout main { padding-inline:0; }
 }
+
+/* Reference palette for the authenticated customer portal. */
+body.crm-theme{--client-bg:#181818;--client-panel:#343434;--client-line:#464646;--night:#181818;--paper:#fff;--muted:#b4b4b4;background:#181818;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body.crm-theme .portal{background:#181818;color:#fff}
+body.crm-theme :is(.project-card,.record,.file-card,.portal-next-step,.offer-card,.review-form,.media-card,.portal-account-switcher){background:#343434;border:1px solid #464646;border-radius:20px;box-shadow:none}
+body.crm-theme .offer-card{padding:26px 24px}
+body.crm-theme .offer-card h3{font:600 clamp(27px,3vw,38px)/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:0;margin:16px 0}
+body.crm-theme .offer-card.is-selected{border-color:#646464;box-shadow:none}
+body.crm-theme .offer-items{display:block;margin:30px 0 0;padding:0;border-bottom:0}
+body.crm-theme .offer-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;padding:28px 0;border-bottom:1px solid #494949;font-size:20px;line-height:1.4}
+body.crm-theme .offer-item strong{font-weight:600}
+body.crm-theme .offer-item>strong{white-space:nowrap;text-align:right}
+body.crm-theme .offer-item p{margin:8px 0 4px;font-size:18px;color:#b4b4b4;line-height:1.5}
+body.crm-theme .offer-item small{display:block;font-size:18px;color:#b4b4b4}
+body.crm-theme .offer-summary{padding:26px 0 0;font-size:20px}
+body.crm-theme .offer-summary>div{display:flex;justify-content:space-between;gap:16px;margin-bottom:20px}
+body.crm-theme .offer-discount{color:#18a65b}
+body.crm-theme .offer-total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #494949;padding-top:28px;margin:28px 0;font-size:20px}
+body.crm-theme .offer-total>strong:last-child{font-size:40px;font-weight:700;white-space:nowrap}
+body.crm-theme .offer-legal-copy{max-width:none;font-size:13px;line-height:1.6;color:#b4b4b4;margin-top:12px}
+body.crm-theme .offer-legal-copy summary{cursor:pointer}
+@media(max-width:600px){body.crm-theme .offer-card{padding:22px 18px}body.crm-theme .offer-item{font-size:15px;padding:24px 0;gap:10px}body.crm-theme .offer-item :is(p,small){font-size:15px}body.crm-theme .offer-summary{font-size:16px}body.crm-theme .offer-total{font-size:15px}body.crm-theme .offer-total>strong:last-child{font-size:27px}}
+body.crm-theme .portal :is(h1,h2,h3){background:none;border:0;border-radius:0;color:#fff;font-family:inherit;font-weight:600;letter-spacing:-.02em}
+body.crm-theme .portal :is(.site-header,.portal-nav){background:#181818}
+body.crm-theme .portal .portal-hero p{color:#b4b4b4}

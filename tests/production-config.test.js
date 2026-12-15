@@ -151,7 +151,7 @@ test("Login loads the cache-safe owner-authority client", async () => {
 });
 
 test("Portal lädt die atomare Kontowechsel-Logik cache-sicher", () => {
-  assert.match(clientHtml, /src="\/portal\/assets\/portal\.js\?v=gallery-sharing-4-20261209"/);
+  assert.match(clientHtml, /src="\/portal\/assets\/portal\.js\?v=portal-quote-20261215"/);
 });
 
 test("Assistant Edge Function requires gateway JWT verification", async () => {
