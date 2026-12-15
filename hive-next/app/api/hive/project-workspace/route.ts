@@ -73,6 +73,7 @@ async function verifyProject(
     .select('id, workspace_id, customer_id, title, status, budget_rappen, start_date, due_date')
     .eq('id', projectId)
     .eq('workspace_id', workspaceId)
+    .is('deleted_at',null)
     .single();
   if (error || !data) throw error || new Error('Project not found');
   return data;

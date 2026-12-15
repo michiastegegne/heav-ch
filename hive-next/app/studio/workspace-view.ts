@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-export const workspaceViews = ['businesses','overview','customers','projects','invoices','offers','catalog','emails','portal','activity','team','branding'] as const;
+export const workspaceViews = ['businesses','overview','customers','projects','invoices','offers','catalog','emails','portal','activity','team','branding','trash'] as const;
 export type WorkspaceView = typeof workspaceViews[number];
 const readView = (): WorkspaceView => {
   const value = new URLSearchParams(window.location.search).get('view');
@@ -24,6 +24,10 @@ export function useWorkspaceView() {
     const url = new URL(window.location.href);
     if (next === 'overview') url.searchParams.delete('view');
     else url.searchParams.set('view', next);
+    if (next !== 'portal') {
+      url.searchParams.delete('customer');
+      url.searchParams.delete('project');
+    }
     window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
   }, []);
   return [view, navigate] as const;

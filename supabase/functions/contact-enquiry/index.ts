@@ -1,4 +1,5 @@
 import { RequestBodyError, readJsonBody } from "../_shared/http.ts";
+import { escapeEmailHtml, heavEmailAssets, htmlFromText, renderHeavEmail } from "../_shared/email-brand.ts";
 
 const allowedOrigins = new Set([
   "https://heav.ch",
@@ -16,8 +17,6 @@ const maxLengths = {
 };
 
 const contactReplyEmail = "hello@heav.ch";
-const profileImage =
-  "https://heav.ch/assets/images/michias-email-profile-headroom.jpg";
 
 type ContactEnquiry = {
   name: string;
@@ -66,17 +65,6 @@ function compactText(value: unknown, maxLength: number) {
       maxLength,
     )
     : "";
-}
-
-function escapeHtml(value: string) {
-  return value.replace(/[&<>'"]/g, (character) =>
-    ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      "'": "&#39;",
-      '"': "&quot;",
-    })[character] ?? character);
 }
 
 function validMailbox(value: string) {
@@ -156,16 +144,12 @@ function emailHtml(enquiry: ContactEnquiry) {
     ["Preferred timeframe", enquiry.timeframe || "—"],
   ].map(([label, value]) =>
     `<tr><td style="padding:8px 16px 8px 0;color:#6b6861;font-size:12px;text-transform:uppercase;letter-spacing:.08em">${
-      escapeHtml(label)
+      escapeEmailHtml(label)
     }</td><td style="padding:8px 0;color:#11120f;font-size:15px">${
-      escapeHtml(value)
+      escapeEmailHtml(value)
     }</td></tr>`
   ).join("");
-  return `<!doctype html><html><body style="margin:0;background:#f1eee6;color:#11120f;font-family:Arial,sans-serif"><main style="max-width:640px;margin:0 auto;padding:40px 24px"><p style="margin:0 0 32px;font-size:12px;letter-spacing:.14em;text-transform:uppercase">Michias Tegegne · Project enquiry</p><h1 style="margin:0 0 24px;font-size:30px;line-height:1.1">${
-    escapeHtml(enquiry.name)
-  }</h1><table style="width:100%;border-collapse:collapse;border-top:1px solid #b7b3aa;border-bottom:1px solid #b7b3aa">${rows}</table><section style="margin-top:32px"><p style="margin:0 0 10px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#6b6861">Project details</p><p style="margin:0;white-space:pre-wrap;font-size:16px;line-height:1.6">${
-    escapeHtml(enquiry.message)
-  }</p></section></main></body></html>`;
+  return renderHeavEmail(`<p style="margin:0 0 20px;">Neue Projektanfrage von ${escapeEmailHtml(enquiry.name)}</p><table role="presentation" style="width:100%;border-collapse:collapse;border-top:1px solid #dedede;border-bottom:1px solid #dedede;">${rows}</table><p style="margin:24px 0 8px;font-weight:700;">Projektbeschreibung</p><p style="margin:0 0 26px;white-space:pre-wrap;">${escapeEmailHtml(enquiry.message)}</p>`);
 }
 
 function confirmationEmailText(enquiry: ContactEnquiry) {
@@ -182,31 +166,7 @@ https://heav.ch`;
 }
 
 function confirmationEmailHtml(enquiry: ContactEnquiry) {
-  const name = escapeHtml(enquiry.name);
-  const projectType = escapeHtml(enquiry.projectType || "Project enquiry");
-  return `<div style="margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;color:#151515;font-size:16px;line-height:1.55;">
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;margin:0 0 28px;padding:0;background:#080909;">
-    <tr><td style="padding:18px 20px;color:#f1eee6;font-family:Georgia,serif;font-size:28px;letter-spacing:-.04em;">Michias Tegegne<span style="color:#d7ff38;">.</span></td></tr>
-  </table>
-  <p style="margin:0 0 20px;">Hello ${name},</p>
-  <h1 style="margin:0 0 18px;color:#151515;font-family:Arial,Helvetica,sans-serif;font-size:30px;line-height:1.12;font-weight:600;">Your project enquiry<br>has arrived.</h1>
-  <p style="margin:0 0 20px;">Thank you for reaching out. I have received your project details and will get back to you with the next steps.</p>
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;margin:0 0 28px;border-top:1px solid #c9c6be;border-bottom:1px solid #c9c6be;">
-    <tr><td style="padding:13px 0;color:#777777;font-size:11px;letter-spacing:.12em;text-transform:uppercase;">Project enquiry</td><td align="right" style="padding:13px 0;color:#151515;font-size:15px;">${projectType}</td></tr>
-  </table>
-  <p style="margin:0 0 28px;">If you need to add anything, simply reply to this email.</p>
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:0;padding:0;">
-    <tr>
-      <td valign="middle" style="padding:0 18px 0 0;"><img src="${profileImage}" width="88" height="88" alt="Michias Tegegne" style="display:block;width:88px;height:88px;border:1px solid #151515;border-radius:50%;object-fit:cover;" /></td>
-      <td valign="middle" style="padding:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.45;">
-        <strong style="display:block;color:#111111;font-size:18px;line-height:1.2;">Michias Tegegne</strong>
-        <span style="display:block;margin:3px 0 7px;color:#777777;">Director &amp; photographer</span>
-        <a href="mailto:${contactReplyEmail}" style="color:#111111;text-decoration:underline;text-underline-offset:2px;">${contactReplyEmail}</a><br>
-        <a href="https://heav.ch" style="color:#777777;text-decoration:underline;text-underline-offset:2px;">heav.ch</a>
-      </td>
-    </tr>
-  </table>
-</div>`;
+  return renderHeavEmail(htmlFromText(confirmationEmailText(enquiry)));
 }
 
 async function sendEmail(resendKey: string, payload: Record<string, unknown>) {
@@ -272,6 +232,7 @@ Deno.serve(async (request) => {
       subject: `Project enquiry — ${enquiry.name}`,
       text: emailText(enquiry),
       html: emailHtml(enquiry),
+      attachments: heavEmailAssets,
     });
 
     try {
@@ -282,6 +243,7 @@ Deno.serve(async (request) => {
         subject: "Project enquiry received — Michias Tegegne",
         text: confirmationEmailText(enquiry),
         html: confirmationEmailHtml(enquiry),
+        attachments: heavEmailAssets,
       });
     } catch (confirmationError) {
       console.error("contact confirmation failed", confirmationError);

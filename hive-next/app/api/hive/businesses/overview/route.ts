@@ -51,13 +51,13 @@ export async function GET() {
           .select('business_name, logo_url, accent_color, currency')
           .eq('workspace_id', workspace.id)
           .maybeSingle(),
-        supabase.from('customers').select('id').eq('workspace_id', workspace.id),
-        supabase.from('projects').select('id, status').eq('workspace_id', workspace.id),
+        supabase.from('customers').select('id').eq('workspace_id', workspace.id).is('deleted_at',null),
+        supabase.from('projects').select('id, customer_id, status').eq('workspace_id', workspace.id).is('deleted_at',null),
         canViewFinance
-          ? supabase.from('invoices').select('status, total_rappen, currency').eq('workspace_id', workspace.id)
+          ? supabase.from('invoices').select('customer_id, project_id, status, total_rappen, currency').eq('workspace_id', workspace.id).is('deleted_at',null)
           : Promise.resolve({ data:[], error:null }),
         canViewFinance
-          ? supabase.from('offers').select('status, total_rappen').eq('workspace_id', workspace.id)
+          ? supabase.from('offers').select('customer_id, project_id, status, total_rappen').eq('workspace_id', workspace.id).is('deleted_at',null)
           : Promise.resolve({ data:[], error:null }),
       ]);
 
@@ -67,9 +67,11 @@ export async function GET() {
       if (invoiceResult.error) throw invoiceResult.error;
       if (offerResult.error) throw offerResult.error;
 
-      const invoices = invoiceResult.data ?? [];
-      const offers = offerResult.data ?? [];
-      const projectRows = projects ?? [];
+      const activeCustomers=new Set((customers??[]).map(row=>row.id));
+      const projectRows = (projects ?? []).filter(row=>activeCustomers.has(row.customer_id));
+      const activeProjects=new Set(projectRows.map(row=>row.id));
+      const invoices = (invoiceResult.data ?? []).filter(row=>activeCustomers.has(row.customer_id)&&(!row.project_id||activeProjects.has(row.project_id)));
+      const offers = (offerResult.data ?? []).filter(row=>activeCustomers.has(row.customer_id)&&(!row.project_id||activeProjects.has(row.project_id)));
       const currency = settings?.currency || invoices[0]?.currency || 'CHF';
 
       return {

@@ -20,6 +20,7 @@ export async function GET(
       .select('id,workspace_id,company,contact_name,email,phone,address_line1,postal_code,city,country,notes,created_at,updated_at')
       .eq('id',customerId)
       .eq('workspace_id',workspaceId)
+      .is('deleted_at',null)
       .single();
     if(customerError || !customer) throw customerError || new Error('Customer not found');
 
@@ -48,11 +49,13 @@ export async function GET(
         .select('id,title,status,budget_rappen,department_id,start_date,due_date,created_at')
         .eq('workspace_id',workspaceId)
         .eq('customer_id',customerId)
+        .is('deleted_at',null)
         .order('created_at',{ascending:false}),
       supabase.from('customer_files')
         .select('id,title,original_filename,kind,bytes,project_id,department_id,published_at,created_at')
         .eq('workspace_id',workspaceId)
         .eq('customer_id',customerId)
+        .is('deleted_at',null)
         .order('created_at',{ascending:false})
         .limit(100),
       supabase.from('customer_portal_memberships')
@@ -71,6 +74,7 @@ export async function GET(
             .select('id,invoice_number,status,currency,total_rappen,issue_date,due_date,project_id,department_id,number_finalized,is_legacy,created_at')
             .eq('workspace_id',workspaceId)
             .eq('customer_id',customerId)
+            .is('deleted_at',null)
             .order('created_at',{ascending:false})
         : Promise.resolve({data:[],error:null}),
       accountant===true
@@ -78,6 +82,7 @@ export async function GET(
             .select('id,offer_number,title,status,total_rappen,issue_date,valid_until,project_id,department_id,accepted_at,created_at')
             .eq('workspace_id',workspaceId)
             .eq('customer_id',customerId)
+            .is('deleted_at',null)
             .order('created_at',{ascending:false})
         : Promise.resolve({data:[],error:null}),
     ]);

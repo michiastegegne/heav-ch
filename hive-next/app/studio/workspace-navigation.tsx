@@ -10,7 +10,7 @@ export default function WorkspaceNavigation<T extends string>({items,active,onSe
  onCreate:()=>void;onSearch:()=>void;onInstall:()=>void;onNewBusiness:()=>void;onCollapse?:()=>void;
  recentProjects:RecentProject[];onProject:(id:string)=>void;businessName:string;
 }) {
- const groups=[{label:'Workspace',ids:['overview','customers','projects']},{label:'Finanzen',ids:['invoices','offers','catalog']},{label:'Zusammenarbeit',ids:['emails','portal','activity']},{label:'Verwaltung',ids:['businesses','team','branding']}];
+ const groups=[{label:'Workspace',ids:['overview','customers','projects']},{label:'Finanzen',ids:['invoices','offers','catalog']},{label:'Zusammenarbeit',ids:['emails','portal','activity']},{label:'Verwaltung',ids:['businesses','team','branding','trash']}];
  return <nav className="hsv-nav hive-workspace-sidebar crm-ui" aria-label="Business-Module">
   <div className="hive-sidebar-head"><a href="/" aria-label="Hive Startseite"><span className="hive-sidebar-mark">h</span><span>hive</span></a>{onCollapse&&<button type="button" aria-label="Seitenleiste schliessen" onClick={onCollapse}><PanelLeft size={19}/></button>}</div>
   <div className="hive-sidebar-shortcuts"><button type="button" onClick={onCreate}><SquarePen size={19}/><span>Neu erstellen</span></button><button type="button" onClick={onSearch} aria-label="Workspace durchsuchen"><Search size={19}/><span>Workspace durchsuchen</span></button></div>

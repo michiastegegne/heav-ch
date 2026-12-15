@@ -3,6 +3,15 @@ import { assertWorkspaceAllowed, jsonError, requireHiveDataAccess } from '@/lib/
 
 const idSchema = z.string().uuid();
 const dateValue = z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal(''), z.null()]);
+const lightroomAlbumUrl = z.string().trim().max(2048).refine((value) => {
+  if (!value) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password &&
+      ((url.hostname === 'lightroom.adobe.com' && /^\/shares\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)) ||
+        (url.hostname === 'adobe.ly' && /^\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)));
+  } catch { return false; }
+}, 'Bitte einen gültigen Lightroom-Albumlink einfügen.');
 
 const updateSchema = z.object({
   workspaceId: z.string().uuid(),
@@ -12,6 +21,7 @@ const updateSchema = z.object({
   budgetRappen: z.number().int().min(0).max(9_000_000_000).optional(),
   startDate: dateValue.optional(),
   dueDate: dateValue.optional(),
+  lightroomAlbumUrl: lightroomAlbumUrl.optional(),
 });
 
 export async function PATCH(
@@ -32,13 +42,14 @@ export async function PATCH(
     if (payload.budgetRappen !== undefined) updates.budget_rappen = payload.budgetRappen;
     if (payload.startDate !== undefined) updates.start_date = payload.startDate || null;
     if (payload.dueDate !== undefined) updates.due_date = payload.dueDate || null;
+    if (payload.lightroomAlbumUrl !== undefined) updates.lightroom_album_url = payload.lightroomAlbumUrl || null;
 
     const { data, error } = await supabase
       .from('projects')
       .update(updates)
       .eq('id', projectId)
       .eq('workspace_id', payload.workspaceId)
-      .select('id, workspace_id, customer_id, department_id, title, description, status, budget_rappen, start_date, due_date, created_at, updated_at')
+      .select('id, workspace_id, customer_id, department_id, title, description, status, budget_rappen, start_date, due_date, lightroom_album_url, created_at, updated_at')
       .single();
     if (error) throw error;
     return Response.json({ project: data });
@@ -62,19 +73,13 @@ export async function DELETE(
       .single();
     if (projectLookupError || !project) throw projectLookupError || new Error('Project not found');
     await assertWorkspaceAllowed(project.workspace_id, supabase);
-    const { error } = await supabase.rpc('delete_workspace_project', {
-      p_project_id: projectId,
+    const { error } = await supabase.rpc('crm_set_deleted', {
+      p_id: projectId,
+      p_workspace_id: project.workspace_id,
+      p_kind: 'project',
+      p_restore: false,
     });
-    if (error) {
-      const message = String(error.message || '');
-      if (message.includes('financial documents')) {
-        return Response.json(
-          { error: 'Projekt hat Rechnungen oder Offerten und kann nicht gelöscht werden.' },
-          { status: 409 },
-        );
-      }
-      throw error;
-    }
+    if (error) throw error;
     return new Response(null, { status: 204 });
   } catch (error) {
     return jsonError(error);

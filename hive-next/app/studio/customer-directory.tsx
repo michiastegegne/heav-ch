@@ -39,6 +39,7 @@ type Props<T extends Customer> = {
   onQuery: (query: string) => void;
   onCreate: () => void;
   onOpen: (customer: T) => void;
+  onDetails: (customer: T) => void;
   onEdit: (customer: T) => void;
   onDepartments: (customer: T) => void;
   onDelete: (customer: T) => void;
@@ -53,6 +54,7 @@ export default function CustomerDirectory<T extends Customer>({
   onQuery,
   onCreate,
   onOpen,
+  onDetails,
   onEdit,
   onDepartments,
   onDelete,
@@ -70,6 +72,10 @@ export default function CustomerDirectory<T extends Customer>({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="crm-menu w-52">
+          <DropdownMenuItem onSelect={() => onDetails(customer)}>
+            <Users />
+            Kundenakte
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => onEdit(customer)}>
             <Pencil />
             Bearbeiten
@@ -119,6 +125,7 @@ export default function CustomerDirectory<T extends Customer>({
       </div>
       <div className="hsv-rowtop hive-directory-count"><strong>{total} Kunden</strong></div>
       <div className="hsv-table hive-customer-list">
+        {customers.length>0 && <header className="ref-directory-labels ref-customer-labels" aria-hidden="true"><span>Kunde</span><span>Kontakt</span><span>Adresse</span><span>Aktionen</span></header>}
         {customers.map(customer=><div className="hive-customer-row" key={customer.id}>
           {identity(customer)}
           <div className="hive-customer-contacts">
@@ -128,7 +135,7 @@ export default function CustomerDirectory<T extends Customer>({
             {customer.phone && <a href={`tel:${customer.phone.replace(/[^+\d]/g,'')}`}>{customer.phone}</a>}
           </div>
           <div className="hive-customer-place"><span>{[customer.postal_code,customer.city].filter(Boolean).join(' ') || '—'}</span>{customer.address_line1 && <small>{customer.address_line1}</small>}</div>
-          <div className="hive-record-actions"><button onClick={()=>onOpen(customer)}>Kundenakte <ArrowUpRight size={14}/></button>{actions(customer)}</div>
+          <div className="hive-record-actions"><button onClick={()=>onOpen(customer)}>Öffnen <ArrowUpRight size={14}/></button>{actions(customer)}</div>
         </div>)}
         {!customers.length && <div className="hive-no-results"><Users size={20}/><h2>{query?'Keine passenden Kunden':'Dein erster Kunde'}</h2><p>{query?'Versuche einen anderen Namen, eine E-Mail oder einen Ort.':'Kunden, Projekte und Dokumente an einem Ort.'}</p><Button variant="outline" onClick={query?()=>onQuery(''):onCreate}>{query?'Suche zurücksetzen':'Kunde hinzufügen'}</Button></div>}
       </div>

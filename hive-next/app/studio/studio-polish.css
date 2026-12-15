@@ -717,6 +717,15 @@ html[data-theme="dark"] .hive-loading-panel span:after{
 }
 .hive-history-loading svg{animation:hive-history-spin .9s linear infinite}
 @keyframes hive-history-spin{to{transform:rotate(360deg)}}
+.hive-file-progress{display:grid;grid-template-columns:1fr auto;gap:10px 14px;align-items:center;padding:15px 16px;border:1px solid rgba(255,255,255,.14);border-radius:14px;background:rgba(255,255,255,.045);font-size:13px}
+.hive-file-progress-label{display:flex;align-items:center;gap:9px;min-width:0}
+.hive-file-progress strong{font-variant-numeric:tabular-nums}
+.hive-file-progress progress{grid-column:1/-1;width:100%;height:7px;border:0;border-radius:8px;overflow:hidden;accent-color:#39d98a;background:rgba(255,255,255,.12)}
+.hive-file-progress progress::-webkit-progress-bar{background:rgba(255,255,255,.12);border-radius:8px}
+.hive-file-progress progress::-webkit-progress-value{background:#39d98a;border-radius:8px;transition:width .25s ease}
+.hive-file-progress progress::-moz-progress-bar{background:#39d98a;border-radius:8px}
+.hive-file-progress small{grid-column:1/-1;color:#aaa}
+.hive-file-spinner{width:14px;height:14px;flex:none;border:2px solid rgba(255,255,255,.25);border-top-color:#39d98a;border-radius:50%;animation:hive-history-spin .8s linear infinite}
 .hive-history-tech{
   margin-top:18px;
   border-top:1px solid var(--studio-line);
@@ -1372,3 +1381,52 @@ html[data-theme="dark"] .hive-calendar-day[data-today="true"]>span{color:#111}
     background:var(--mobile-surface);
   }
 }
+
+/* Portal workspace: customer and project first, then draft and publish. */
+.hive-portal-scopes{display:grid;gap:10px;margin:20px 0 28px}
+.hive-portal-scopes-label{font-size:11px;letter-spacing:.13em;color:var(--muted);font-weight:650;margin-top:8px}
+.hive-portal-scope-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.hive-portal-scope-list button{display:flex;align-items:center;gap:11px;text-align:left;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);cursor:pointer;min-width:0}
+.hive-portal-scope-list button[aria-pressed="true"],.hive-portal-project-list button[aria-pressed="true"]{border-color:#7b8591;background:var(--surface-soft)}
+.hive-portal-scope-list button>span{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:11px;background:var(--surface-soft)}
+.hive-portal-scope-list button strong{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hive-portal-scope-list button small{font-size:11px;color:var(--muted);white-space:nowrap;margin-left:auto}
+.hive-portal-project-list{display:flex;gap:8px;flex-wrap:wrap}
+.hive-portal-project-list button{min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer}
+.hive-portal-cover-action{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 12px;border:1px solid var(--line);border-radius:18px;color:var(--ink);cursor:pointer;font-size:11px;white-space:nowrap}
+.hive-portal-cover-action input{position:absolute;width:1px;height:1px;opacity:0}
+.hive-file-progress{padding:20px;gap:14px;background:var(--surface);border-color:var(--line)}
+.hive-file-progress progress{height:10px}
+.hive-file-progress small{line-height:1.5}
+@media(max-width:600px){.hive-portal-scope-list{grid-template-columns:1fr 1fr}.hive-portal-scope-list button{display:grid;grid-template-columns:38px 1fr;gap:4px 8px}.hive-portal-scope-list button small{grid-column:2;margin:0}.hive-portal-project-list{flex-wrap:nowrap;overflow-x:auto;padding-bottom:5px}.hive-portal-project-list button{flex:none}}
+
+/* The portal opens into a customer workspace, with projects nested inside it. */
+.hive-portal-customer-grid,.hive-portal-project-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:32px}
+.hive-portal-customer-grid>button,.hive-portal-project-grid>button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:180px;padding:23px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink);cursor:pointer;transition:border-color .18s,transform .18s}
+.hive-portal-customer-grid>button:hover,.hive-portal-project-grid>button:hover{border-color:var(--muted);transform:translateY(-2px)}
+.hive-portal-customer-grid strong,.hive-portal-project-grid strong{font-size:18px;line-height:1.2;margin:16px 0 5px}
+.hive-portal-customer-grid small,.hive-portal-project-grid small{font-size:12px;color:var(--muted)}
+.hive-portal-customer-avatar{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--surface-soft);font-weight:700}
+.hive-portal-card-link,.hive-portal-project-grid>button>span:last-child{display:inline-flex;align-items:center;gap:5px;margin-top:auto;padding-top:22px;font-size:12px;font-weight:600}
+.hive-portal-project-grid>button{min-height:155px}
+.hive-portal-project-grid>button strong{margin:13px 0 5px}
+.hive-portal-project-grid>button .hsv-letter{width:34px;height:34px}
+.hive-portal-breadcrumb{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:4px 0 22px;color:var(--muted);font-size:12px}
+.hive-portal-breadcrumb button{padding:0;border:0;background:none;color:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.hive-portal-breadcrumb strong{color:var(--ink);font-weight:600}
+.hive-portal-customer-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:23px 0 30px;border-bottom:1px solid var(--line);margin-bottom:25px}
+.hive-portal-customer-heading h2{font-size:clamp(28px,3vw,40px);letter-spacing:-.04em;margin:8px 0 6px}
+.hive-portal-customer-heading p{color:var(--muted);margin:0;font-size:13px}
+.hive-portal-customer-heading .hive-row-actions{display:flex;gap:8px;flex-wrap:wrap}
+.hive-portal-requests-overview{margin-top:24px}
+@media(max-width:600px){.hive-portal-customer-grid,.hive-portal-project-grid{grid-template-columns:1fr}.hive-portal-customer-grid>button,.hive-portal-project-grid>button{min-height:140px}.hive-portal-customer-heading{align-items:flex-start}.hive-portal-customer-heading .hive-row-actions{width:100%}.hive-portal-customer-heading .hsv-primary{flex:1}}
+.hive-portal-customer-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 30px}
+.hive-portal-customer-summary>div{display:flex;flex-direction:column;gap:8px;min-width:0;padding:17px;border:1px solid var(--line);border-radius:13px;background:var(--surface)}
+.hive-portal-customer-summary span{font-size:10px;letter-spacing:.1em;color:var(--muted);font-weight:650}
+.hive-portal-customer-summary strong{font-size:17px;overflow-wrap:anywhere}
+.hive-portal-customer-summary small,.hive-portal-project-summary small{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.hive-portal-project-summary{padding:20px;border:1px solid var(--line);border-radius:15px;background:var(--surface);margin-bottom:30px}
+.hive-portal-project-summary p{color:var(--ink);line-height:1.55;margin:14px 0}
+.hive-portal-finance-section{margin-bottom:32px}
+@media(max-width:950px){.hive-portal-customer-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.hive-portal-customer-summary{grid-template-columns:1fr 1fr}.hive-portal-customer-summary>div{padding:13px}.hive-portal-customer-summary strong{font-size:14px}}

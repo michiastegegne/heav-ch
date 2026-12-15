@@ -15,6 +15,11 @@ const clerk = clerkMiddleware(async (auth, request) => {
 });
 
 export default async function middleware(request: NextRequest, event: NextFetchEvent) {
+  // The customer portal uses a Supabase bearer token from heav.ch. Its file route
+  // verifies that token and the published-file RLS policy itself.
+  if (request.nextUrl.pathname.startsWith('/api/hive/portal-file/')) {
+    return NextResponse.next();
+  }
   if (previewNoLogin()) {
     const path = request.nextUrl.pathname;
     const headers = { 'Cache-Control': 'private, no-store' };

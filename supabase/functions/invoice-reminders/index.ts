@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+import { heavEmailAssets, htmlFromText, renderHeavEmail } from "../_shared/email-brand.ts";
 
 const validMailbox = (value: unknown) => typeof value === "string" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.trim());
-const escapeHtml = (value: unknown) => String(value ?? "").replace(/[&<>\"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char] || char));
 import { assertWorkspaceEmailAllowed, applyEmailTemplate, loadEmailTemplate, logEmail } from "../_shared/email.ts";
 
 const formatCHF = (rappen: number) => `CHF ${(Number(rappen || 0) / 100).toFixed(2).replace(".", ",")}`;
@@ -31,13 +31,19 @@ Deno.serve(async (request) => {
     const claimedReminders = (reminders || []) as Array<Record<string, any>>;
     const invoiceIds = claimedReminders.map((reminder) => reminder.invoice_id).filter(Boolean);
     const { data: invoiceRows, error: invoiceLookupError } = invoiceIds.length
-      ? await service.from("invoices").select("id, customer_id").in("id", invoiceIds)
+      ? await service.from("invoices").select("id, customer_id, project_id, customers!inner(deleted_at), projects(deleted_at)").in("id", invoiceIds).is("deleted_at", null).is("customers.deleted_at", null)
       : { data: [], error: null };
     if (invoiceLookupError) throw invoiceLookupError;
     const customerByInvoice = new Map((invoiceRows || []).map((invoice) => [invoice.id, invoice.customer_id]));
     let sent = 0;
     let failed = 0;
     for (const reminder of claimedReminders) {
+      const activeInvoice = (invoiceRows || []).find((invoice) => invoice.id === reminder.invoice_id);
+      const project=Array.isArray(activeInvoice?.projects)?activeInvoice.projects[0]:activeInvoice?.projects;
+      if (!activeInvoice || project?.deleted_at) {
+        await service.rpc("complete_invoice_reminder", { p_reminder_id: reminder.reminder_id, p_success: false, p_error: "Record is in trash" });
+        continue;
+      }
       try {
         await assertWorkspaceEmailAllowed(service, reminder.workspace_id);
       } catch {
@@ -59,13 +65,12 @@ Deno.serve(async (request) => {
       const values = { first_name: firstName, invoice_number: reminder.invoice_number, amount: formatCHF(reminder.total_rappen), due_date: reminder.due_date, company_name: reminder.company_name || "HEAV" };
       const subject = applyEmailTemplate(template.subject_template, values);
       const text = applyEmailTemplate(template.text_template, values);
-      const htmlText = text.split(/\n{2,}/u).map((paragraph) => `<p>${escapeHtml(paragraph).replace(/\n/gu, "<br>")}</p>`).join("");
-      const html = `<div style="font-family:Arial,Helvetica,sans-serif;color:#171816;line-height:1.6">${htmlText}</div>`;
+      const html = renderHeavEmail(htmlFromText(text));
       try {
         const response = await fetch("https://api.resend.com/emails", {
           method: "POST",
           headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json", "Idempotency-Key": reminder.idempotency_key },
-          body: JSON.stringify({ from: fromEmail, to: [recipient], reply_to: reminder.sender_email, subject, text, html }),
+          body: JSON.stringify({ from: fromEmail, to: [recipient], reply_to: reminder.sender_email, subject, text, html, attachments:heavEmailAssets }),
         });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(String(payload.message || "Reminder email failed"));
