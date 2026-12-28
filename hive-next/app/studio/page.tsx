@@ -3,10 +3,12 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseBusiness, Building2, Check, CircleCheck, ChevronDown, Clock3, CreditCard, FileText,
-  Bell, HardDrive, Image, Video, Palette, Sun, LayoutDashboard, Mail, Menu, Package, PanelLeft, Paperclip, Pencil, Plus, SquarePen, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, Trash2, Users, X,
+  ChartNoAxesCombined, Bell, HardDrive, Image, Video, Palette, Sun, LayoutDashboard, Mail, Menu, Package, PanelLeft, Paperclip, Pencil, Plus, SquarePen, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, Trash2, Users, X,
 } from 'lucide-react';
 import { createPublicSupabaseBrowserClient } from '@/lib/supabase/public-browser';
 import ThemeToggle from '@/app/components/theme-toggle';
+import { portfolioWorkspace } from '@/lib/hive/website';
+import WebsiteDashboard from './website-dashboard';
 import WorkspaceOverview from './workspace-overview';
 import { stateLabel } from './status-labels';
 import { useWorkspaceView } from './workspace-view';
@@ -139,7 +141,7 @@ type CustomerWorkspaceData = {
   canViewFinance:boolean;
 };
 
-type Tab = 'businesses' | 'overview' | 'customers' | 'projects' | 'invoices' | 'offers' | 'catalog' | 'emails' | 'portal' | 'activity' | 'team' | 'branding' | 'trash';
+type Tab = 'website' | 'businesses' | 'overview' | 'customers' | 'projects' | 'invoices' | 'offers' | 'catalog' | 'emails' | 'portal' | 'activity' | 'team' | 'branding' | 'trash';
 type TrashItem = {kind:'customer'|'project'|'invoice'|'offer'|'file';id:string;label:string;deletedAt:string};
 type EmailRecipient = {email:string;name:string;cc:string[]};
 type SendConfirmation =
@@ -583,6 +585,7 @@ export default function StudioPage() {
   });
 
   const activeWorkspace = workspaces.find((workspace) => workspace.id === activeWorkspaceId) || null;
+  const showWebsite = activeWorkspace?.id === portfolioWorkspace && activeWorkspace.role === 'owner';
   const canViewFinance = canFinanceRole(activeWorkspace?.role);
   const canAdmin = canAdminRole(activeWorkspace?.role);
   const businessName = (loadedWorkspaceId === activeWorkspaceId ? settings?.business_name : null) || activeWorkspace?.name || 'Hive';
@@ -959,10 +962,11 @@ export default function StudioPage() {
   }, [canAdmin, portalMobileView]);
   useEffect(() => {
     if (!activeWorkspace) return;
+    if(tab==='website' && !showWebsite) { setTab('overview'); return; }
     const financeTabs:Tab[]=['invoices','offers','catalog'];
     const adminTabs:Tab[]=['emails','team','branding'];
     if ((!canViewFinance && financeTabs.includes(tab)) || (!canAdmin && adminTabs.includes(tab))) setTab('overview');
-  }, [tab, canViewFinance, canAdmin, activeWorkspace, setTab]);
+  }, [tab, canViewFinance, canAdmin, activeWorkspace, setTab, showWebsite]);
   useEffect(() => {
     const handler = (event:KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -2309,6 +2313,7 @@ export default function StudioPage() {
     ['overview', 'Übersicht', LayoutDashboard] as const,
     ['customers', 'Kunden', Users] as const,
     ['projects', 'Projekte', BriefcaseBusiness] as const,
+    ...(showWebsite ? [['website', 'Website', ChartNoAxesCombined] as const] : []),
     ...(canViewFinance ? [
       ['invoices', 'Rechnungen', CreditCard] as const,
       ['offers', 'Offerten', FileText] as const,
@@ -2338,7 +2343,7 @@ export default function StudioPage() {
     (!portalSearch || [customerName(customer),customer.contact_name,customer.email,...customerProjects.map((project)=>project.title)]
       .filter(Boolean).join(' ').toLocaleLowerCase('de-CH').includes(portalSearch)));
   const listTabs = ['customers','projects','invoices','offers'].includes(tab);
-  const headingCopy:Partial<Record<Tab,string>> = {businesses:'Alle deine Businesses, getrennt geführt und gemeinsam im Blick.',overview:'Dein Studio auf einen Blick.',customers:'Kontakte, Beziehungen und die gemeinsame Arbeit.',projects:'Von der ersten Idee bis zur letzten Abgabe.',invoices:'Rechnungen, Fälligkeiten und Zahlungseingänge.',offers:'Aus Anfragen werden konkrete Aufträge.',catalog:'Deine Leistungen und Preise an einem Ort.',portal:'Dokumente und Freigaben für deine Kunden.',activity:'Was sich in deinem Workspace verändert hat.'};
+  const headingCopy:Partial<Record<Tab,string>> = {businesses:'Alle deine Businesses, getrennt geführt und gemeinsam im Blick.',website:'michiastegegne.com',overview:'Dein Studio auf einen Blick.',customers:'Kontakte, Beziehungen und die gemeinsame Arbeit.',projects:'Von der ersten Idee bis zur letzten Abgabe.',invoices:'Rechnungen, Fälligkeiten und Zahlungseingänge.',offers:'Aus Anfragen werden konkrete Aufträge.',catalog:'Deine Leistungen und Preise an einem Ort.',portal:'Dokumente und Freigaben für deine Kunden.',activity:'Was sich in deinem Workspace verändert hat.'};
 
 
   return <div className="hsv hive-system-app hive-flow-app" data-view={tab} data-sidebar={sidebarCollapsed?'collapsed':'open'} style={{ '--business-accent': accent } as React.CSSProperties}>
@@ -2383,6 +2388,7 @@ export default function StudioPage() {
           onOpen={(workspaceId)=>switchWorkspace(workspaceId,'overview')}
         />}
 
+        {tab === 'website' && showWebsite && <WebsiteDashboard />}
         {tab === 'overview' && <WorkspaceOverview invoices={invoices} projects={projects} customerCount={customers.length} offers={offers} currency={settings?.currency || 'CHF'} activity={activityFeed} canViewFinance={canViewFinance} onNavigate={setTab} onProject={openProjectPortal} onCreateProject={()=>void openProject()} onSearch={query=>{setSearchQuery(query);setSearchOpen(true);}} onCreate={()=>setQuickCreateOpen(true)} onCreateInvoice={openNewInvoice} onCreateCustomer={()=>openCustomer()} onUpload={()=>{setTab('portal');setPortalMobileView('files');}}/>}
 
         {tab === 'customers' && <CustomerDirectory customers={visibleCustomers} total={customers.length} query={listQuery} onQuery={setListQuery} onCreate={()=>openCustomer()} onOpen={customer=>openPortalScope(customer.id)} onDetails={customer=>void openCustomerWorkspace(customer)} onEdit={openCustomer} onDepartments={customer=>void openDepartments(customer)} onDelete={customer=>void deleteCustomer(customer)}/>}
