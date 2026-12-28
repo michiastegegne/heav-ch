@@ -70,7 +70,7 @@ async function fetchDashboard(days:Range):Promise<WebsiteReport> {
     sources:counts(sources),countries:counts(countries),devices:counts(devices),pages:counts(pages),events:counts(events),
     projects:projects?aggregate(projects.reports[0]):null,realtime:live};
 }
-// Only the three allowed time ranges can be cached. Check identity and ownership before every read.
+// Only the three allowed time ranges can be cached. Check identity and permissions before every read.
 const cache = new Map<Range,{until:number; result:Promise<WebsiteReport>}>();
 export function readDashboard(days:Range) {
   const hit=cache.get(days);

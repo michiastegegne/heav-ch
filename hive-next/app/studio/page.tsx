@@ -25,7 +25,7 @@ import { orderWorkspaces, preferredWorkspace, workspaceLabel } from '@/lib/hive/
 import './styles.css';
 import './settings.css';
 
-type Workspace = { id: string; name: string; slug: string; status: string; role: string };
+type Workspace = { id: string; name: string; slug: string; status: string; role: string; canReadWebsite?: boolean };
 type Customer = {
   id: string; workspace_id: string; company: string | null; contact_name: string | null;
   email: string | null; phone: string | null; address_line1: string | null;
@@ -585,7 +585,7 @@ export default function StudioPage() {
   });
 
   const activeWorkspace = workspaces.find((workspace) => workspace.id === activeWorkspaceId) || null;
-  const showWebsite = activeWorkspace?.id === portfolioWorkspace && activeWorkspace.role === 'owner';
+  const showWebsite = activeWorkspace?.id === portfolioWorkspace && activeWorkspace.canReadWebsite === true;
   const canViewFinance = canFinanceRole(activeWorkspace?.role);
   const canAdmin = canAdminRole(activeWorkspace?.role);
   const businessName = (loadedWorkspaceId === activeWorkspaceId ? settings?.business_name : null) || activeWorkspace?.name || 'Hive';
@@ -2343,7 +2343,7 @@ export default function StudioPage() {
     (!portalSearch || [customerName(customer),customer.contact_name,customer.email,...customerProjects.map((project)=>project.title)]
       .filter(Boolean).join(' ').toLocaleLowerCase('de-CH').includes(portalSearch)));
   const listTabs = ['customers','projects','invoices','offers'].includes(tab);
-  const headingCopy:Partial<Record<Tab,string>> = {businesses:'Alle deine Businesses, getrennt geführt und gemeinsam im Blick.',website:'michiastegegne.com',overview:'Dein Studio auf einen Blick.',customers:'Kontakte, Beziehungen und die gemeinsame Arbeit.',projects:'Von der ersten Idee bis zur letzten Abgabe.',invoices:'Rechnungen, Fälligkeiten und Zahlungseingänge.',offers:'Aus Anfragen werden konkrete Aufträge.',catalog:'Deine Leistungen und Preise an einem Ort.',portal:'Dokumente und Freigaben für deine Kunden.',activity:'Was sich in deinem Workspace verändert hat.'};
+  const headingCopy:Partial<Record<Tab,string>> = {businesses:'Alle deine Businesses, getrennt geführt und gemeinsam im Blick.',website:'Besuche, Filme und Anfragen im Überblick.',overview:'Dein Studio auf einen Blick.',customers:'Kontakte, Beziehungen und die gemeinsame Arbeit.',projects:'Von der ersten Idee bis zur letzten Abgabe.',invoices:'Rechnungen, Fälligkeiten und Zahlungseingänge.',offers:'Aus Anfragen werden konkrete Aufträge.',catalog:'Deine Leistungen und Preise an einem Ort.',portal:'Dokumente und Freigaben für deine Kunden.',activity:'Was sich in deinem Workspace verändert hat.'};
 
 
   return <div className="hsv hive-system-app hive-flow-app" data-view={tab} data-sidebar={sidebarCollapsed?'collapsed':'open'} style={{ '--business-accent': accent } as React.CSSProperties}>

@@ -130,7 +130,7 @@ export default function WebsiteDashboard(){
         if(!response.ok){
           if(response.status===401 || response.status===403){
             setData(undefined);
-            setError('Bitte melde dich als Inhaber des Business an.');
+            setError('Bitte melde dich mit dem verknüpften CRM-Konto an.');
           }else if(report.code==='access_pending'){
             setError('Google Analytics hat den Lesezugriff noch nicht freigegeben.');
           }else throw Error();

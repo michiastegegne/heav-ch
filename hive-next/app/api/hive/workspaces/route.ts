@@ -1,3 +1,4 @@
+import { canReadPortfolio } from '@/lib/hive/website-access';
 import { previewNoLogin } from '@/lib/hive/preview-mode';
 import { z } from 'zod';
 import { NextResponse } from 'next/server';
@@ -43,6 +44,7 @@ export async function GET() {
         slug: workspace.slug,
         status: workspace.status,
         role: membership.role,
+        canReadWebsite: !previewNoLogin() && canReadPortfolio(workspace.id, actorId, membership.role),
       }];
     });
 

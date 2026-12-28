@@ -1,3 +1,4 @@
+import { canReadPortfolio } from '@/lib/hive/website-access';
 import { assertWorkspaceAllowed, HiveAccessError, jsonError, requireHiveDataAccess } from '@/lib/hive/access';
 import { portfolioWorkspace, ranges } from '@/lib/hive/website';
 import { readDashboard } from '@/lib/hive/website-reports';
@@ -18,7 +19,7 @@ export async function GET(request:Request) {
     if(actor.error || !actor.data)throw denied;
     const membership=await db.from('workspace_memberships').select('role')
       .eq('workspace_id',portfolioWorkspace).eq('user_id',actor.data).maybeSingle();
-    if(membership.error || membership.data?.role!=='owner')throw denied;
+    if(membership.error || !canReadPortfolio(portfolioWorkspace,actor.data,membership.data?.role))throw denied;
   } catch(error) { return jsonError(error); }
   try {
     return Response.json(await readDashboard(days),{headers});
