@@ -42,7 +42,8 @@
 .dashboard thead th{font-size:12px;color:var(--sub)}
 .dashboard tbody tr{border-top:1px solid var(--line)}
 .dashboard .foot p{margin:6px 0}
-.dashboard .info button{text-decoration:underline}
+.dashboard .info button,.dashboard .info a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.dashboard .tools>span{color:var(--sub);font-size:13px}
 @media(max-width:950px){
  .dashboard .metrics{grid-template-columns:repeat(2,1fr)}
  .metrics>div:nth-child(3){border-left:none}

@@ -26,6 +26,12 @@ export async function GET(request:Request) {
   } catch (error) {
     const status=(error as {response?:{status?:number}})?.response?.status;
     const code=status===403?'access_pending':'unavailable';
+    if(status===403 && process.env.HIVE_GA4_SNAPSHOT) {
+      try {
+        const snapshot=JSON.parse(process.env.HIVE_GA4_SNAPSHOT);
+        return Response.json({code,snapshot},{headers});
+      } catch { /* An unavailable import must not mask the access status. */ }
+    }
     return Response.json({code},{status:503,headers});
   }
 }

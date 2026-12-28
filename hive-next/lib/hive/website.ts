@@ -15,3 +15,8 @@ export type WebsiteReport = {
   projects:{slug:string;clicks:number;starts:number;completions:number;seconds:number}[] | null;
   realtime:{users:number;views:number;events:Counts} | null;
 };
+
+export type WebsiteSnapshot = {
+  period:string; visitors:number; sessions:number; views:number; events:number;
+  sources:Counts; pages:Counts; clicks:Counts; scrolls:number;
+};

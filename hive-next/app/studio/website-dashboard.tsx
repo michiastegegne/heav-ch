@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, RefreshCw } from 'lucide-react';
-import { portfolioWorkspace, ranges, type Counts, type Range, type WebsiteReport } from '@/lib/hive/website';
+import { portfolioWorkspace, ranges, type Counts, type Range, type WebsiteSnapshot, type WebsiteReport } from '@/lib/hive/website';
 import css from './website.module.css';
 
 const number = new Intl.NumberFormat('de-CH',{maximumFractionDigits:0});
@@ -110,10 +110,30 @@ function Overview({report:r}:{report:WebsiteReport}) {
     </div>
   </>
 }
+function ImportedReport({report:r}:{report:WebsiteSnapshot}){
+  const clicks=r.clicks.reduce((sum,entry)=>sum+entry.value,0);
+  const cards=[['Besucher',r.visitors],['Sitzungen',r.sessions],['Aufrufe',r.views],['Klicks',clicks]];
+  return <>
+    <div className={css.metrics}>{cards.map(([title,value])=><div key={title}><small>{title}</small><b>{fmt(Number(value))}</b></div>)}</div>
+    <div className={css.grid}>
+      <Ranking title="Herkunft" unit="Sitzungen" items={r.sources}/>
+      <Ranking title="Seiten" unit="Aufrufe" items={r.pages}/>
+      <Ranking title="Klicks" unit="Anzahl" items={r.clicks}/>
+      <Ranking title="Ereignisse" unit="Anzahl" items={[
+        {label:'Scrollmarken erreicht',value:r.scrolls},{label:'Seitenaufrufe',value:r.views},
+        {label:'Klicks',value:clicks},{label:'Weitere Ereignisse',value:r.events-r.scrolls-r.views-clicks}
+      ]}/>
+    </div>
+    <div className={css.foot}>Importierter Bericht aus Google Analytics 4 · {r.period}
+      <p>Nur Besuche mit Einwilligung. Ein Besuch kann mehrere Klicks und Scrollmarken enthalten.</p>
+    </div>
+  </>
+}
 export default function WebsiteDashboard(){
   const [days,changeDays]=useState<Range>(30);
   const [revision,refresh]=useState(0);
   const [data,setData]=useState<WebsiteReport>();
+  const [snapshot,setSnapshot]=useState<WebsiteSnapshot>();
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(true);
   useEffect(()=>{
@@ -127,16 +147,19 @@ export default function WebsiteDashboard(){
         const response=await fetch('/api/hive/website?workspace='+portfolioWorkspace+'&days='+days,{cache:'no-store',signal});
         const report=await response.json();
         if(signal.aborted)return;
+        if(response.ok && report.code==='access_pending' && report.snapshot){
+          setSnapshot(report.snapshot);setData(undefined);setError('');return;
+        }
         if(!response.ok){
           if(response.status===401 || response.status===403){
-            setData(undefined);
+            setData(undefined);setSnapshot(undefined);
             setError('Bitte melde dich mit dem verknüpften CRM-Konto an.');
           }else if(report.code==='access_pending'){
             setError('Google Analytics hat den Lesezugriff noch nicht freigegeben.');
           }else throw Error();
           return;
         }
-        setData(report);setError('');
+        setData(report);setSnapshot(undefined);setError('');
       }catch{if(!signal.aborted)setError('Die Verbindung zu Google Analytics ist unterbrochen.')}
       finally{pending=false;if(!signal.aborted)setLoading(false)}
     }
@@ -147,11 +170,15 @@ export default function WebsiteDashboard(){
   return <div className={css.dashboard}>
     <div className={css.tools}>
       <a href="https://michiastegegne.com/" target="_blank" rel="noreferrer">michiastegegne.com <ArrowUpRight size={15}/></a>
-      <div className={css.switcher} aria-label="Zeitraum">{ranges.map(n=>
-        <button key={n} type="button" onClick={()=>changeDays(n)} aria-pressed={days===n}>{n} Tage</button>)}</div>
+      {snapshot?<span>{snapshot.period}</span>:<div className={css.switcher} aria-label="Zeitraum">{ranges.map(n=>
+        <button key={n} type="button" onClick={()=>changeDays(n)} aria-pressed={days===n}>{n} Tage</button>)}</div>}
       <button type="button" disabled={loading} aria-label="Aktualisieren" title="Aktualisieren" onClick={()=>refresh(v=>v+1)}><RefreshCw size={16}/></button>
     </div>
+    {snapshot&&<>
+      <p role="status" className={css.info}>Gespeicherter Stand · Google hat den automatischen Abruf noch nicht freigegeben. <a href="https://analytics.google.com/analytics/web/#/a366620106p571765036/reports/reportinghub" rel="noreferrer" target="_blank">Google Analytics öffnen</a></p>
+      <ImportedReport report={snapshot}/>
+    </>}
     {error&&<p className={css.info} role="alert">{error} {data?.days===days?'Du siehst den letzten verfügbaren Stand. ':''}<button onClick={()=>refresh(v=>v+1)}>Erneut versuchen</button> <a href="https://analytics.google.com/analytics/web/#/a366620106p571765036/reports/reportinghub" rel="noreferrer" target="_blank">In Google Analytics öffnen</a></p>}
-    {data?.days===days?<Overview report={data} key={days}/>:loading?<p role="status" className={css.empty}>Website-Statistik wird geladen …</p>:null}
+    {data?.days===days?<Overview report={data} key={days}/>:loading&&!snapshot?<p role="status" className={css.empty}>Website-Statistik wird geladen …</p>:null}
   </div>
 }
