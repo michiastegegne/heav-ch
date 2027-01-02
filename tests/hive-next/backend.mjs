@@ -48,6 +48,9 @@ http.createServer(async(req,res)=>{
   if(!scope && url.searchParams.get('user_id')!==`eq.${actor.id}`)return reply({message:'Membership query must filter current user'},400);
   rows=workspaces.filter(w=>!scope||w.id===scope).map(w=>({workspace_id:w.id,user_id:actor.id,role:actor.id===userId?'owner':'accountant',workspaces:w}));
  }
+ if(table==='customer_departments'){
+  rows=customers.filter(c=>c.workspace_id===scope).map(c=>({id:'60000000-0000-4000-8000-000000000001',workspace_id:scope,customer_id:c.id,name:'Allgemein',is_default:true,active:true,contact_email:c.email}));
+ }
  if(table==='workspaces')rows=workspaces;
  if(table==='customers'){
   if(req.method==='POST'){const c={id:crypto.randomUUID(),...body};customers.push(c);return reply(c,201);}
@@ -84,7 +87,7 @@ http.createServer(async(req,res)=>{
     projects[index]={...projects[index],...body};
     return reply(projects[index]);
   }
-  rows=projects.filter(project=>project.workspace_id===scope);
+  rows=url.searchParams.get('deleted_at')==='not.is.null'?[]:projects.filter(project=>project.workspace_id===scope);
  }
  if(table==='workspace_settings')rows=[{workspace_id:scope,business_name:workspaces.find(w=>w.id===scope)?.name,email:'owner@example.test',currency:'CHF',accent_color:'#ff0000',default_tax_rate:0,default_due_days:30}];
  // Expanded export-only fixture exercises the second pagination page.

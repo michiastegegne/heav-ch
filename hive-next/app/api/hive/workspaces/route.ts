@@ -1,3 +1,4 @@
+import { canReadPortfolio } from '@/lib/hive/website-access';
 import { previewNoLogin } from '@/lib/hive/preview-mode';
 import { z } from 'zod';
 import { NextResponse } from 'next/server';
@@ -43,11 +44,13 @@ export async function GET() {
         slug: workspace.slug,
         status: workspace.status,
         role: membership.role,
+        emailEnabled: !previewNoLogin() && process.env.HIVE_ENABLE_EMAIL_SEND==='true' && !workspace.slug.startsWith('hive-dev-'),
+        canReadWebsite: !previewNoLogin() && canReadPortfolio(workspace.id, actorId, membership.role),
       }];
     });
 
     return NextResponse.json(
-      { workspaces },
+      { workspaces, canCreateBusiness:process.env.VERCEL_ENV!=='production' },
       { headers: { 'Cache-Control': 'private, no-store' } },
     );
   } catch (error) {
@@ -57,6 +60,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    if(process.env.VERCEL_ENV==='production')return NextResponse.json({error:'Die Erstellung von Testbetrieben ist hier deaktiviert.'},{status:403});
     const payload = createSchema.parse(await request.json());
     const supabase = await requireHiveDataAccess();
 

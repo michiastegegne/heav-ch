@@ -1,3 +1,4 @@
+import { studioFinance, invoiceState, offerState } from '@/lib/hive/finance';
 import { z } from 'zod';
 import { assertWorkspaceAllowed, jsonError, requireHiveDataAccess } from '@/lib/hive/access';
 
@@ -20,6 +21,7 @@ export async function GET(
       .select('id,workspace_id,company,contact_name,email,phone,address_line1,postal_code,city,country,notes,created_at,updated_at')
       .eq('id',customerId)
       .eq('workspace_id',workspaceId)
+      .is('deleted_at',null)
       .single();
     if(customerError || !customer) throw customerError || new Error('Customer not found');
 
@@ -35,6 +37,7 @@ export async function GET(
       files,
       memberships,
       activity,
+      preferences,
       invoices,
       offers,
     ]=await Promise.all([
@@ -48,11 +51,13 @@ export async function GET(
         .select('id,title,status,budget_rappen,department_id,start_date,due_date,created_at')
         .eq('workspace_id',workspaceId)
         .eq('customer_id',customerId)
+        .is('deleted_at',null)
         .order('created_at',{ascending:false}),
       supabase.from('customer_files')
         .select('id,title,original_filename,kind,bytes,project_id,department_id,published_at,created_at')
         .eq('workspace_id',workspaceId)
         .eq('customer_id',customerId)
+        .is('deleted_at',null)
         .order('created_at',{ascending:false})
         .limit(100),
       supabase.from('customer_portal_memberships')
@@ -66,11 +71,13 @@ export async function GET(
         .eq('customer_id',customerId)
         .order('created_at',{ascending:false})
         .limit(100),
+      supabase.from('workspace_settings').select('currency').eq('workspace_id',workspaceId).maybeSingle(),
       accountant===true
         ? supabase.from('invoices')
-            .select('id,invoice_number,status,currency,total_rappen,issue_date,due_date,project_id,department_id,number_finalized,is_legacy,created_at')
+            .select('id,source_offer_id,invoice_number,status,currency,total_rappen,issue_date,due_date,project_id,department_id,number_finalized,is_legacy,created_at')
             .eq('workspace_id',workspaceId)
             .eq('customer_id',customerId)
+            .is('deleted_at',null)
             .order('created_at',{ascending:false})
         : Promise.resolve({data:[],error:null}),
       accountant===true
@@ -78,23 +85,27 @@ export async function GET(
             .select('id,offer_number,title,status,total_rappen,issue_date,valid_until,project_id,department_id,accepted_at,created_at')
             .eq('workspace_id',workspaceId)
             .eq('customer_id',customerId)
+            .is('deleted_at',null)
             .order('created_at',{ascending:false})
         : Promise.resolve({data:[],error:null}),
     ]);
 
-    for(const result of [departments,projects,files,memberships,activity,invoices,offers]){
+    for(const result of [departments,projects,files,memberships,activity,preferences,invoices,offers]){
       if(result.error) throw result.error;
     }
 
-    const invoiceRows=invoices.data ?? [];
-    const offerRows=offers.data ?? [];
+    const activeIds=new Set((projects.data??[]).map(project=>project.id));
+    const visible=(row:{project_id:string|null})=>!row.project_id||activeIds.has(row.project_id);
+    const invoiceRows=(invoices.data??[]).filter(visible).map(row=>({...row,status:invoiceState(row)}));
+    const offerRows=(offers.data??[]).filter(visible).map(row=>({...row,status:offerState(row)}));
+    const finance=studioFinance(projects.data??[],invoiceRows,offerRows,preferences.data?.currency||'CHF');
     const metrics={
       projectCount:(projects.data ?? []).length,
       activeProjectCount:(projects.data ?? []).filter((project)=>project.status==='active').length,
-      paidRappen:invoiceRows.filter((invoice)=>invoice.status==='paid').reduce((sum,invoice)=>sum+Number(invoice.total_rappen||0),0),
-      openRappen:invoiceRows.filter((invoice)=>['sent','overdue'].includes(invoice.status)).reduce((sum,invoice)=>sum+Number(invoice.total_rappen||0),0),
-      offerPipelineRappen:offerRows.filter((offer)=>['draft','sent'].includes(offer.status)).reduce((sum,offer)=>sum+Number(offer.total_rappen||0),0),
-      fileCount:(files.data ?? []).length,
+      paidRappen:finance.paidRappen,
+      openRappen:finance.openRappen,
+      offerPipelineRappen:finance.pipelineRappen,
+      fileCount:(files.data ?? []).filter(visible).length,
       portalMemberCount:(memberships.data ?? []).filter((membership)=>membership.status==='active').length,
     };
 
@@ -104,7 +115,7 @@ export async function GET(
       projects:projects.data ?? [],
       invoices:invoiceRows,
       offers:offerRows,
-      files:files.data ?? [],
+      files:(files.data??[]).filter(visible),
       memberships:memberships.data ?? [],
       activity:activity.data ?? [],
       metrics,

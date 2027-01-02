@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Check, FileText, LoaderCircle, Plus, Trash2, X } from "lucide-react";
+import { Check, FileText, Info, LoaderCircle, Plus, Trash2, X } from "lucide-react";
 import "./document-editor.css";
 
-type Line = { description: string; quantity: number; unitPrice: number };
+type Line = { description: string; quantity: number; unitPrice: number; unit?: string | null };
 type Props = {
   title: string;
   saveLabel: string;
@@ -20,6 +20,7 @@ type Props = {
   notes: ReactNode;
   summaryFields: ReactNode;
   catalog?: ReactNode;
+  showUnit?: boolean;
 };
 const money = (rappen: number) =>
   new Intl.NumberFormat("de-CH", { style: "currency", currency: "CHF" }).format(
@@ -41,6 +42,7 @@ export default function DocumentEditor({
   notes,
   summaryFields,
   catalog,
+  showUnit = false,
 }: Props) {
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false);
@@ -102,7 +104,7 @@ export default function DocumentEditor({
             <X size={21} />
           </button>
         </header>
-        <form ref={formRef} className="hive-document-form" onSubmit={submit}>
+        <form ref={formRef} className="hive-document-form" onSubmit={submit} onInvalidCapture={(event) => { const details = (event.target as HTMLElement).closest("details"); if (details) details.open = true; }}>
           <div className="hive-document-scroll">
             <div className="hive-document-grid">
               <div className="hive-document-main">
@@ -123,14 +125,14 @@ export default function DocumentEditor({
                       <h2>Leistungen</h2>
                       <p>Beschreibe deine Arbeit und lege den Preis fest.</p>
                     </div>
-                    <span className="hive-document-count">{lines.length}</span>
+                    <span className="hive-document-count">{lines.length} / {showUnit?10:20}</span>
                   </header>
                   {catalog && (
                     <div className="hive-document-catalog">{catalog}</div>
                   )}
                   <div className="hive-document-lines">
                     {lines.map((line, index) => (
-                      <div className="hive-document-line" key={index}>
+                      <div className={`hive-document-line ${showUnit ? "hive-document-line-with-unit" : ""}`} key={index}>
                         <div className="hive-document-line-heading">
                           <span>
                             POSITION {String(index + 1).padStart(2, "0")}
@@ -150,7 +152,7 @@ export default function DocumentEditor({
                             type="text"
                             aria-label={`Position ${index + 1}: Beschreibung`}
                             required
-                            maxLength={2000}
+                            maxLength={500}
                             value={line.description}
                             placeholder="z. B. Konzeption und Umsetzung"
                             onChange={(e) =>
@@ -168,7 +170,7 @@ export default function DocumentEditor({
                             type="number"
                             inputMode="decimal"
                             required
-                            min="0.01"
+                            min="0.01" max="1000000"
                             step="0.01"
                             value={line.quantity}
                             onChange={(e) =>
@@ -179,6 +181,26 @@ export default function DocumentEditor({
                             }
                           />
                         </label>
+                        {showUnit && (
+                          <label>
+                            Einheit
+                            <select
+                              aria-label={`Position ${index + 1}: Einheit`}
+                              value={line.unit || ""}
+                              onChange={(event) =>
+                                onLineChange(index, {
+                                  ...line,
+                                  unit: event.target.value || null,
+                                })
+                              }
+                            >
+                              <option value="">Ohne</option>
+                              <option value="h">h – Stunden</option>
+                              <option value="Stk.">Stk. – Stück</option>
+                              <option value="Pauschale">Pauschale</option>
+                            </select>
+                          </label>
+                        )}
                         <label>
                           CHF / Einheit
                           <input
@@ -186,7 +208,7 @@ export default function DocumentEditor({
                             type="number"
                             inputMode="decimal"
                             required
-                            min="0"
+                            min="0" max="90000000"
                             step="0.01"
                             value={line.unitPrice}
                             onChange={(e) =>
@@ -201,7 +223,7 @@ export default function DocumentEditor({
                           <span>Betrag</span>
                           <strong>
                             {money(
-                              Math.round(line.quantity * line.unitPrice * 100),
+                              Math.round(line.quantity * Math.round(line.unitPrice * 100)),
                             )}
                           </strong>
                         </div>
@@ -212,11 +234,17 @@ export default function DocumentEditor({
                     className="hive-document-add"
                     type="button"
                     onClick={addLine}
-                    disabled={saving}
+                    disabled={saving || lines.length >= (showUnit?10:20)}
                   >
                     <Plus size={17} /> Position hinzufügen
                   </button>
                 </section>
+                {notes && (
+                  <details className="hive-document-section hive-document-info" open>
+                    <summary><Info size={18} aria-hidden="true"/><span>Weitere Informationen &amp; Bedingungen</span></summary>
+                    <div className="hive-document-notes">{notes}</div>
+                  </details>
+                )}
               </div>
               <aside
                 className="hive-document-summary"

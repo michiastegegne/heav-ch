@@ -37,6 +37,23 @@ export async function GET(request:Request) {
     });
     if(accountantError) throw accountantError;
 
+    if (new URL(request.url).searchParams.get('important') === '1') {
+      const headers = { 'Cache-Control':'private, no-store' };
+      if (accountant !== true) return Response.json({ activity:[] }, { headers });
+      const [offers, invoices] = await Promise.all([
+        supabase.from('offer_events').select('id,offer_id,kind,created_at').eq('workspace_id',workspaceId)
+          .eq('kind','accepted').order('created_at',{ascending:false}).limit(30),
+        supabase.from('invoice_events').select('id,invoice_id,kind,created_at').eq('workspace_id',workspaceId)
+          .in('kind',['paid','overdue','send_failed']).order('created_at',{ascending:false}).limit(30),
+      ]);
+      if (offers.error || invoices.error) throw offers.error || invoices.error;
+      const activity = [
+        ...offers.data.map(event=>({id:event.id,source:'offer',entityId:event.offer_id,entityType:'offer',kind:event.kind,summary:offerLabels[event.kind],meta:'',createdAt:event.created_at})),
+        ...invoices.data.map(event=>({id:event.id,source:'invoice',entityId:event.invoice_id,entityType:'invoice',kind:event.kind,summary:invoiceLabels[event.kind],meta:'',createdAt:event.created_at})),
+      ].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)).slice(0,30);
+      return Response.json({ activity }, { headers });
+    }
+
     const activityPromise=supabase
       .from('activity_events')
       .select('id,event_type,entity_type,entity_id,summary,visibility,created_at')

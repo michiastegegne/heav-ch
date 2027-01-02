@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { assertWorkspaceAllowed, jsonError, requireHiveDataAccess } from '@/lib/hive/access';
+import { head } from '@vercel/blob';
 
 const commonSchema = z.object({
   workspaceId: z.string().uuid(),
@@ -9,7 +10,7 @@ const commonSchema = z.object({
   title: z.string().trim().min(1).max(200),
   filename: z.string().trim().min(1).max(240),
   mimeType: z.string().trim().max(200).default('application/octet-stream'),
-  bytes: z.number().int().min(0).max(52_428_800).nullable().default(null),
+  bytes: z.number().int().min(0).max(5_000_000_000).nullable().default(null),
   kind: z.enum(['image', 'video', 'gallery', 'offer', 'document']).default('document'),
 });
 
@@ -92,6 +93,12 @@ export async function POST(request: Request) {
     if (payload.action === 'prepare_upload') {
       const safeName = cleanFilename(payload.filename);
       const storagePath = `customers/${payload.customerId}/${crypto.randomUUID()}-${safeName}`;
+      if ((payload.bytes ?? 0) > 52_428_800) {
+        if (!process.env.BLOB_READ_WRITE_TOKEN && !process.env.BLOB_STORE_ID) {
+          return Response.json({ error: 'Speicher für grosse Dateien ist noch nicht eingerichtet.' }, { status: 503 });
+        }
+        return Response.json({ bucket: 'vercel-blob', storagePath }, { status: 201 });
+      }
       const { data, error } = await supabase.storage
         .from('customer-deliveries')
         .createSignedUploadUrl(storagePath);
@@ -111,11 +118,21 @@ export async function POST(request: Request) {
       return Response.json({ error: 'Ungültiger Storage-Pfad.' }, { status: 400 });
     }
 
+    const blobUpload = (payload.bytes ?? 0) > 52_428_800;
+    if (blobUpload) {
+      const blob = await head(payload.storagePath);
+      if (blob.pathname !== payload.storagePath || blob.size !== payload.bytes || blob.contentType !== payload.mimeType) {
+        return Response.json({ error: 'Die hochgeladene Datei stimmt nicht mit den Angaben überein.' }, { status: 400 });
+      }
+    }
+    const bucket = blobUpload ? 'vercel-blob' : 'customer-deliveries';
+    // The Classic exporter writes its persistent photo ID into the exported JPEG name.
+    const lightroomUuid = /^heav-([0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:--[^/\\]+)?\.(?:jpe?g|png|webp)$/i.exec(payload.filename)?.[1]?.toLowerCase() || null;
     const { data: existing, error: existingError } = await supabase
       .from('customer_files')
       .select('id')
       .eq('workspace_id', payload.workspaceId)
-      .eq('storage_bucket', 'customer-deliveries')
+      .eq('storage_bucket', bucket)
       .eq('storage_path', payload.storagePath)
       .maybeSingle();
     if (existingError) throw existingError;
@@ -131,7 +148,8 @@ export async function POST(request: Request) {
         project_id: payload.projectId || null,
         title: payload.title,
         original_filename: payload.filename,
-        storage_bucket: 'customer-deliveries',
+        lightroom_uuid: lightroomUuid,
+        storage_bucket: bucket,
         storage_path: payload.storagePath,
         kind: payload.kind,
         bytes: payload.bytes,

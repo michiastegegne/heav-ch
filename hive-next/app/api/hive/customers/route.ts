@@ -28,6 +28,7 @@ export async function GET(request: Request) {
       .from('customers')
       .select('id, workspace_id, company, contact_name, email, phone, address_line1, postal_code, city, country, notes, created_at, updated_at')
       .eq('workspace_id', workspaceId)
+      .is('deleted_at', null)
       .order('created_at', { ascending: false });
     if (error) throw error;
     return Response.json({ customers: data ?? [] }, { headers: { 'Cache-Control': 'private, no-store' } });
