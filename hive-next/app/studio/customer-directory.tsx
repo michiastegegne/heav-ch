@@ -121,9 +121,9 @@ export default function CustomerDirectory<T extends Customer>({
       <div className="hive-list-tools">
         <label><Search size={15}/><input aria-label="Liste durchsuchen" placeholder="Suchen nach Firma, Kontakt oder Ort …" value={query} onChange={event=>onQuery(event.target.value)}/>
           {query && <button type="button" aria-label="Suche leeren" onClick={()=>onQuery('')}><X size={13}/></button>}
-        </label><span>{customers.length} von {total} Kunden</span>
+        </label><span>{customers.length===total?total+(total===1?' Kunde':' Kunden'):customers.length+' von '+total}</span>
       </div>
-      <div className="hsv-rowtop hive-directory-count"><strong>{total} Kunden</strong></div>
+
       <div className="hsv-table hive-customer-list">
         {customers.length>0 && <header className="ref-directory-labels ref-customer-labels" aria-hidden="true"><span>Kunde</span><span>Kontakt</span><span>Adresse</span><span>Aktionen</span></header>}
         {customers.map(customer=><div className="hive-customer-row" key={customer.id}>

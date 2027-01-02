@@ -1,6 +1,7 @@
 'use client';
 
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { studioDay } from '@/lib/hive/finance';
 import { useMemo, useState } from 'react';
 
 type CalendarProject = {
@@ -16,7 +17,7 @@ const statusLabel:Record<CalendarProject['status'],string>={
   planning:'Geplant',
   active:'In Arbeit',
   on_hold:'Pausiert',
-  completed:'Fertig',
+  completed:'Abgeschlossen',
 };
 
 const customer=(project:CalendarProject) =>
@@ -32,7 +33,7 @@ export default function ProjectCalendar({
   projects:CalendarProject[];
   onOpen:(projectId:string)=>void;
 }) {
-  const today=new Date();
+  const today=new Date(studioDay()+'T12:00:00');
   const [cursor,setCursor]=useState(()=>new Date(today.getFullYear(),today.getMonth(),1));
   const year=cursor.getFullYear();
   const month=cursor.getMonth();

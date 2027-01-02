@@ -7,8 +7,8 @@ const draftSchema = z.object({
   workspaceId: z.string().uuid(),
   customerId: z.string().uuid(),
   projectId: z.union([z.string().uuid(), z.literal(''), z.null()]).default(null),
-  issueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  issueDate: z.iso.date(),
+  dueDate: z.iso.date(),
   taxRate: z.number().min(0).max(100),
   notes: z.string().trim().max(4000).default(''),
   items: z.array(z.object({

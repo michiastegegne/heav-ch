@@ -125,7 +125,7 @@ export default function DocumentEditor({
                       <h2>Leistungen</h2>
                       <p>Beschreibe deine Arbeit und lege den Preis fest.</p>
                     </div>
-                    <span className="hive-document-count">{lines.length}</span>
+                    <span className="hive-document-count">{lines.length} / {showUnit?10:20}</span>
                   </header>
                   {catalog && (
                     <div className="hive-document-catalog">{catalog}</div>
@@ -152,7 +152,7 @@ export default function DocumentEditor({
                             type="text"
                             aria-label={`Position ${index + 1}: Beschreibung`}
                             required
-                            maxLength={2000}
+                            maxLength={500}
                             value={line.description}
                             placeholder="z. B. Konzeption und Umsetzung"
                             onChange={(e) =>
@@ -170,7 +170,7 @@ export default function DocumentEditor({
                             type="number"
                             inputMode="decimal"
                             required
-                            min="0.01"
+                            min="0.01" max="1000000"
                             step="0.01"
                             value={line.quantity}
                             onChange={(e) =>
@@ -208,7 +208,7 @@ export default function DocumentEditor({
                             type="number"
                             inputMode="decimal"
                             required
-                            min="0"
+                            min="0" max="90000000"
                             step="0.01"
                             value={line.unitPrice}
                             onChange={(e) =>
@@ -223,7 +223,7 @@ export default function DocumentEditor({
                           <span>Betrag</span>
                           <strong>
                             {money(
-                              Math.round(line.quantity * line.unitPrice * 100),
+                              Math.round(line.quantity * Math.round(line.unitPrice * 100)),
                             )}
                           </strong>
                         </div>
@@ -234,7 +234,7 @@ export default function DocumentEditor({
                     className="hive-document-add"
                     type="button"
                     onClick={addLine}
-                    disabled={saving}
+                    disabled={saving || lines.length >= (showUnit?10:20)}
                   >
                     <Plus size={17} /> Position hinzufügen
                   </button>

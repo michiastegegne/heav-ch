@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { assertWorkspaceAllowed, jsonError, requireHiveDataAccess } from '@/lib/hive/access';
 
 const workspaceQuery = z.string().uuid();
-const dateValue = z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal(''), z.null()]);
+const dateValue = z.union([z.iso.date(), z.literal(''), z.null()]);
 
 const projectSchema = z.object({
   workspaceId: z.string().uuid(),

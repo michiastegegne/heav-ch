@@ -93,40 +93,12 @@ export async function POST(request: Request) {
     const supabase = await requireHiveDataAccess();
     await assertWorkspaceAllowed(payload.workspaceId, supabase);
 
-    if (payload.action === 'create_invite' && (!previewNoLogin() && process.env.HIVE_ENABLE_EMAIL_SEND === 'true')) {
-      const token = await getHiveAccessToken();
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      if (!token) return Response.json({ error:'Authentication required' }, { status:401 });
-      if (!supabaseUrl || !supabaseKey) {
-        return Response.json({ error:'Portal invitation backend is not configured' }, { status:503 });
-      }
-
-      const upstream = await fetch(`${supabaseUrl}/functions/v1/portal-send-invite`, {
-        method:'POST',
-        headers:{
-          Authorization:`Bearer ${token}`,
-          apikey:supabaseKey,
-          'Content-Type':'application/json',
-        },
-        body:JSON.stringify({
-          customerId:payload.customerId,
-          departmentId:payload.departmentId || null,
-        }),
-        cache:'no-store',
-      });
-      const data = await upstream.json().catch(() => ({ error:'Portal-Einladung konnte nicht versendet werden.' }));
-      return Response.json(
-        upstream.ok ? { ...data, emailSent:true } : data,
-        { status:upstream.status, headers:{ 'Cache-Control':'private, no-store' } },
-      );
-    }
-
     if (payload.action === 'create_invite') {
       const { data: customer, error: customerError } = await supabase
         .from('customers')
-        .select('id, owner_id')
+        .select('id, owner_id, email')
         .eq('id', payload.customerId)
+        .is('deleted_at',null)
         .eq('workspace_id', payload.workspaceId)
         .single();
       if (customerError || !customer) {
@@ -135,7 +107,7 @@ export async function POST(request: Request) {
 
       let departmentQuery = supabase
         .from('customer_departments')
-        .select('id')
+        .select('id, contact_email')
         .eq('customer_id', payload.customerId)
         .eq('workspace_id', payload.workspaceId)
         .eq('active', true);
@@ -145,6 +117,42 @@ export async function POST(request: Request) {
       const { data: department, error: departmentError } = await departmentQuery.single();
       if (departmentError || !department) {
         return Response.json({ error: 'Gewählte aktive Abteilung fehlt.' }, { status: 409 });
+      }
+
+      const address=(department.contact_email||customer.email||'').trim().toLowerCase();
+      if(!address||address!==payload.email){
+        return Response.json({error:'Die Kontaktadresse hat sich geändert. Bitte lade die Kundendaten neu und prüfe den Empfänger.'},{status:409});
+      }
+      const {data:workspace,error:workspaceError}=await supabase.from('workspaces').select('slug').eq('id',payload.workspaceId).single();
+      if(workspaceError||!workspace)throw workspaceError||new Error('Workspace nicht gefunden');
+      if(!previewNoLogin() && process.env.HIVE_ENABLE_EMAIL_SEND==='true' && !workspace.slug.startsWith('hive-dev-')){
+        const token = await getHiveAccessToken();
+        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        if (!token) return Response.json({ error:'Authentication required' }, { status:401 });
+        if (!supabaseUrl || !supabaseKey) {
+          return Response.json({ error:'Portal invitation backend is not configured' }, { status:503 });
+        }
+        const upstream = await fetch(`${supabaseUrl}/functions/v1/portal-send-invite`, {
+          method:'POST',
+          headers:{
+            Authorization:`Bearer ${token}`,
+            apikey:supabaseKey,
+            'Content-Type':'application/json',
+          },
+          body:JSON.stringify({
+            customerId:payload.customerId,
+            departmentId:payload.departmentId || null,
+          }),
+          cache:'no-store',
+        });
+        const data = await upstream.json().catch(() => ({ error:'Portal-Einladung konnte nicht versendet werden.' }));
+        return Response.json(
+          upstream.ok && data.alreadyActive
+            ? {emailSent:false,alreadyActive:true,message:'Diese Abteilung hat bereits einen aktiven Zugang. Es wurde keine Einladung versendet.'}
+            : {...data,emailSent:upstream.ok && data.ok===true},
+          { status:upstream.status, headers:{ 'Cache-Control':'private, no-store' } },
+        );
       }
 
       const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -165,7 +173,7 @@ export async function POST(request: Request) {
       return Response.json({
         invite: data,
         emailSent: false,
-        message: 'Dev-Einladung angelegt. E-Mail-Versand bleibt gesperrt.',
+        message: 'Einladung angelegt. Der E-Mail-Versand ist deaktiviert.',
       }, { status: 201 });
     }
 

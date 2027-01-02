@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { assertWorkspaceAllowed, jsonError, requireHiveDataAccess } from '@/lib/hive/access';
 
 const idSchema = z.string().uuid();
-const dateValue = z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal(''), z.null()]);
+const dateValue = z.union([z.iso.date(), z.literal(''), z.null()]);
 const lightroomAlbumUrl = z.string().trim().max(2048).refine((value) => {
   if (!value) return true;
   try {
@@ -35,6 +35,14 @@ export async function PATCH(
     const supabase = await requireHiveDataAccess();
     await assertWorkspaceAllowed(payload.workspaceId, supabase);
 
+    if(payload.startDate!==undefined||payload.dueDate!==undefined){
+      const {data:existing,error:readError}=await supabase.from('projects').select('start_date,due_date')
+        .eq('id',projectId).eq('workspace_id',payload.workspaceId).is('deleted_at',null).single();
+      if(readError||!existing)return Response.json({error:'Projekt nicht gefunden.'},{status:404});
+      const start=payload.startDate===undefined?existing.start_date:payload.startDate;
+      const due=payload.dueDate===undefined?existing.due_date:payload.dueDate;
+      if(start&&due&&start>due)return Response.json({error:'Fälligkeit liegt vor dem Startdatum.'},{status:400});
+    }
     const updates: Record<string, unknown> = {};
     if (payload.title !== undefined) updates.title = payload.title;
     if (payload.description !== undefined) updates.description = payload.description || null;
@@ -47,6 +55,7 @@ export async function PATCH(
     const { data, error } = await supabase
       .from('projects')
       .update(updates)
+      .is('deleted_at',null)
       .eq('id', projectId)
       .eq('workspace_id', payload.workspaceId)
       .select('id, workspace_id, customer_id, department_id, title, description, status, budget_rappen, start_date, due_date, lightroom_album_url, created_at, updated_at')

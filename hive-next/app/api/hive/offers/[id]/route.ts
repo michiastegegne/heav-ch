@@ -9,15 +9,15 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('send'), requestKey: z.string().uuid(), recipient:emailRecipientSchema }),
   z.object({
     action: z.literal('convert'),
-    issueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    issueDate: z.iso.date(),
+    dueDate: z.iso.date(),
   }).refine((value) => value.dueDate >= value.issueDate, {
     message: 'Fälligkeitsdatum liegt vor dem Rechnungsdatum',
   }),
   z.object({
     action: z.literal('duplicate'),
-    issueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    issueDate: z.iso.date(),
+    validUntil: z.iso.date(),
   }).refine((value) => value.validUntil >= value.issueDate, {
     message: 'Gültigkeitsdatum liegt vor dem Offertdatum',
   }),
@@ -27,8 +27,8 @@ const draftSchema = z.object({
   customerId: z.string().uuid(),
   projectId: z.union([z.string().uuid(), z.literal(''), z.null()]).default(null),
   title: z.string().trim().min(2).max(200),
-  issueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  issueDate: z.iso.date(),
+  validUntil: z.iso.date(),
   taxRate: z.number().min(0).max(100),
   notes: z.string().trim().max(4000).default(''),
   terms: z.string().trim().min(20).max(8000),

@@ -1,3 +1,4 @@
+import { studioFinance } from '@/lib/hive/finance';
 import { previewNoLogin } from '@/lib/hive/preview-mode';
 import { allowedWorkspaceIds, jsonError, requireHiveDataAccess } from '@/lib/hive/access';
 
@@ -52,12 +53,12 @@ export async function GET() {
           .eq('workspace_id', workspace.id)
           .maybeSingle(),
         supabase.from('customers').select('id').eq('workspace_id', workspace.id).is('deleted_at',null),
-        supabase.from('projects').select('id, customer_id, status').eq('workspace_id', workspace.id).is('deleted_at',null),
+        supabase.from('projects').select('id, customer_id, status, title, budget_rappen').eq('workspace_id', workspace.id).is('deleted_at',null),
         canViewFinance
-          ? supabase.from('invoices').select('customer_id, project_id, status, total_rappen, currency').eq('workspace_id', workspace.id).is('deleted_at',null)
+          ? supabase.from('invoices').select('id, customer_id, project_id, status, total_rappen, currency, due_date, source_offer_id, invoice_number').eq('workspace_id', workspace.id).is('deleted_at',null)
           : Promise.resolve({ data:[], error:null }),
         canViewFinance
-          ? supabase.from('offers').select('customer_id, project_id, status, total_rappen').eq('workspace_id', workspace.id).is('deleted_at',null)
+          ? supabase.from('offers').select('id, customer_id, project_id, status, total_rappen, valid_until, title').eq('workspace_id', workspace.id).is('deleted_at',null)
           : Promise.resolve({ data:[], error:null }),
       ]);
 
@@ -72,8 +73,9 @@ export async function GET() {
       const activeProjects=new Set(projectRows.map(row=>row.id));
       const invoices = (invoiceResult.data ?? []).filter(row=>activeCustomers.has(row.customer_id)&&(!row.project_id||activeProjects.has(row.project_id)));
       const offers = (offerResult.data ?? []).filter(row=>activeCustomers.has(row.customer_id)&&(!row.project_id||activeProjects.has(row.project_id)));
-      const currency = settings?.currency || invoices[0]?.currency || 'CHF';
+      const currency = settings?.currency || 'CHF';
 
+      const finance=canViewFinance ? studioFinance(projectRows,invoices,offers,currency) : null;
       return {
         id:workspace.id,
         name:settings?.business_name || workspace.name,
@@ -86,24 +88,10 @@ export async function GET() {
         projectCount:projectRows.length,
         activeProjectCount:projectRows.filter((project) => project.status === 'active').length,
         canViewFinance,
-        openRappen:canViewFinance
-          ? invoices
-              .filter((invoice) => invoice.status === 'sent' || invoice.status === 'overdue')
-              .reduce((sum, invoice) => sum + Number(invoice.total_rappen || 0), 0)
-          : null,
-        paidRappen:canViewFinance
-          ? invoices
-              .filter((invoice) => invoice.status === 'paid')
-              .reduce((sum, invoice) => sum + Number(invoice.total_rappen || 0), 0)
-          : null,
-        overdueCount:canViewFinance
-          ? invoices.filter((invoice) => invoice.status === 'overdue').length
-          : null,
-        pipelineRappen:canViewFinance
-          ? offers
-              .filter((offer) => offer.status === 'draft' || offer.status === 'sent')
-              .reduce((sum, offer) => sum + Number(offer.total_rappen || 0), 0)
-          : null,
+        openRappen:finance?.openRappen ?? null,
+        paidRappen:finance?.paidRappen ?? null,
+        overdueCount:finance?.overdueCount ?? null,
+        pipelineRappen:finance?.pipelineRappen ?? null,
       };
     }));
 
